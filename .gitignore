@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# 由 scripts/setup-assets.mjs 產生
+public/mediapipe/
+public/models/
