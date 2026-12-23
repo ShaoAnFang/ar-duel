@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {NET} from '../config'
 import type {PlayerProfile} from '../core/types'
 import {createLoopbackHub, type LoopbackHub} from '../net/loopbackTransport'
-import {createLobbySession, type LobbySession} from './lobbySession'
+import {createRoomSession, type RoomSession} from './roomSession'
 
 const profile = (name: string): PlayerProfile => ({name, weaponId: 'pistol', ready: false})
 
@@ -17,8 +17,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const join = (userId: string, wallClock?: () => number): LobbySession =>
-  createLobbySession({
+const join = (userId: string, wallClock?: () => number): RoomSession =>
+  createRoomSession({
     transport: hub.join(userId, profile(userId)),
     profile: profile(userId),
     now: () => Date.now(),

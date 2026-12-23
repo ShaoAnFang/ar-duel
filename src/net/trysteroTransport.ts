@@ -1,8 +1,10 @@
 import {joinRoom, roles, type RoomError} from 'trystero'
 import {NET} from '../config'
 import {hostIdOf} from '../core/invite'
+import {isValidReload, isValidShot} from '../core/messages'
 import {isValidProfile} from '../core/profile'
-import type {PlayerProfile} from '../core/types'
+import {lobbyState, toMatchState} from '../core/referee'
+import type {MatchState, PlayerProfile, ReloadMsg, ShotMsg, ShotResult} from '../core/types'
 import type {Heartbeat, NetError, NetErrorCode, Transport} from './transport'
 
 const BASE_CONFIG = {appId: NET.appId, maxUsers: NET.maxPlayers} as const
@@ -40,6 +42,11 @@ async function wrapRoom(room: DuelRoom, initialProfile: PlayerProfile): Promise<
   // 建立時給的初始值只是本機預設值，一定要 set 過才會傳給對方
   setProfile(initialProfile)
   const heartbeat = room.makeAction<Heartbeat>('heartbeat')
+  const shot = room.makeAction<ShotMsg>('shot')
+  const reload = room.makeAction<ReloadMsg>('reload')
+  // 有 roles 之後，makeState 預設只有房主（admin）能寫；動作則要明確指定
+  const match = room.makeState<MatchState>('match', toMatchState(lobbyState(), 0))
+  const shotResult = room.makeAction<ShotResult>('shot-result', {roles: ['admin']})
   const profileHandlers: ((userId: string, profile: PlayerProfile) => void)[] = []
 
   let self
@@ -98,6 +105,41 @@ async function wrapRoom(room: DuelRoom, initialProfile: PlayerProfile): Promise<
       heartbeat.onMessage((message, {userId}) => {
         if (typeof message?.sentAtMs === 'number') handler(userId, message)
       })
+    },
+    // 剛好斷線時會送不出去：比賽會因為離線而暫停，狀態也會在重連後重新同步
+    sendShot: message => {
+      shot.send(message, {target: hostId}).catch(err => console.warn('射擊送不出去', err))
+    },
+    onShot: handler => {
+      shot.onMessage((message, {userId}) => {
+        if (isValidShot(message)) handler(userId, message)
+      })
+    },
+    sendReload: message => {
+      reload.send(message, {target: hostId}).catch(err => console.warn('換彈送不出去', err))
+    },
+    onReload: handler => {
+      reload.onMessage((message, {userId}) => {
+        if (isValidReload(message)) handler(userId, message)
+      })
+    },
+    publishMatch: state => {
+      match.set(state).catch(err => console.warn('比賽狀態送不出去', err))
+    },
+    onMatch: handler => {
+      match.onChange(
+        (state, {userId}) => {
+          if (userId !== self.userId) handler(state)
+        },
+        {replay: true}
+      )
+    },
+    publishShotResult: result => {
+      if (connectedIds().length === 0) return
+      shotResult.send(result).catch(err => console.warn('射擊結果送不出去', err))
+    },
+    onShotResult: handler => {
+      shotResult.onMessage(result => handler(result))
     },
     onError: handler => {
       errorHandlers.push(handler)

@@ -1,17 +1,20 @@
 import {toCanvas} from 'qrcode'
 import {WEAPONS, type WeaponId} from '../../config'
-import type {LobbyPlayer, LobbySession, LobbyState} from '../../game/lobbySession'
+import type {RoomPlayer, RoomSession, RoomState} from '../../game/roomSession'
 import type {ConnectionInfo} from '../../net/transport'
 import type {Camera} from '../../vision/camera'
 import {watchCamera} from '../../vision/cameraWatch'
+import type {ModelLoader} from '../../vision/modelLoader'
 import {createCameraLostCover} from '../cameraLost'
 import {button, el} from '../dom'
+import {pollConnection} from '../connectionInfo'
 import {CLOCK_SKEWED, describeNetError, HOST_NOT_FOUND} from '../netMessages'
 
 export type LobbyScreenOptions = {
-  session: LobbySession
+  session: RoomSession
   inviteUrl: string
   camera: Camera
+  model: ModelLoader
   /** debug 模式才有：查詢與對手的延遲和連線路徑 */
   inspect: ((userId: string) => Promise<ConnectionInfo>) | null
   onLeave: () => void
@@ -21,7 +24,7 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
   root: HTMLElement
   dispose: () => void
 } {
-  const {session, inviteUrl, camera, inspect, onLeave} = options
+  const {session, inviteUrl, camera, model, inspect, onLeave} = options
   const {selfId, hostId} = session.state()
   const isHost = selfId === hostId
 
@@ -44,6 +47,10 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
   })
 
   const ready = button('準備', 'primary-button ready-button', () => {
+    if (model.state().status === 'failed') {
+      model.load()
+      return
+    }
     const current = session.state().players[selfId]?.profile
     session.updateProfile({ready: !current?.ready})
   })
@@ -63,7 +70,7 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
   )
   root.append(el('div', 'lobby-body', ...(isHost ? [invitePanel(inviteUrl)] : []), main), lost.root)
 
-  const render = (state: LobbyState) => {
+  const render = (state: RoomState) => {
     const everyone = Object.values(state.players)
     const placeholder = state.error ? '尚未連上' : isHost ? '等待對手加入…' : '等待房主…'
     players.replaceChildren(
@@ -76,14 +83,24 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
       element.setAttribute('aria-pressed', String(mine?.weaponId === id))
       element.disabled = mine?.ready ?? false
     }
-    ready.textContent = mine?.ready ? '取消準備' : '準備'
+    const loading = model.state()
+    ready.disabled = loading.status === 'loading'
+    ready.textContent =
+      loading.status === 'loading'
+        ? `下載辨識模型…${loading.megabytes.toFixed(1)} / 約 20 MB`
+        : loading.status === 'failed'
+          ? '模型下載失敗，按這裡重試'
+          : mine?.ready
+            ? '取消準備'
+            : '準備'
     ready.classList.toggle('is-ready', mine?.ready ?? false)
 
     const {text, isError} = describeStatus(state)
     status.textContent = text
     status.classList.toggle('error', isError)
   }
-  session.onChange(render)
+  const stopRoom = session.onChange(render)
+  const stopModel = model.onChange(() => render(session.state()))
 
   const stopWatching = watchCamera(camera, {
     onHidden: () => {},
@@ -95,13 +112,15 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
   return {
     root,
     dispose: () => {
+      stopRoom()
+      stopModel()
       stopWatching()
       stopDebug()
     }
   }
 }
 
-function playerCard(player: LobbyPlayer, {selfId, hostId}: LobbyState): HTMLElement {
+function playerCard(player: RoomPlayer, {selfId, hostId}: RoomState): HTMLElement {
   const {profile, online, userId} = player
   const tags = [userId === hostId ? '房主' : '', userId === selfId ? '你' : ''].filter(Boolean)
   const condition = !online ? '離線' : !profile ? '讀取資料中…' : profile.ready ? '已準備' : '選擇中'
@@ -118,7 +137,7 @@ function playerCard(player: LobbyPlayer, {selfId, hostId}: LobbyState): HTMLElem
   return card
 }
 
-function describeStatus(state: LobbyState): {text: string; isError: boolean} {
+function describeStatus(state: RoomState): {text: string; isError: boolean} {
   const {selfId, hostId, players, error, everyoneReady, searchTimedOut, clockSkewed} = state
   const opponent = Object.values(players).find(player => player.userId !== selfId)
 
@@ -130,7 +149,8 @@ function describeStatus(state: LobbyState): {text: string; isError: boolean} {
     const text = selfId === hostId ? '請對方用手機相機掃描 QR Code。' : '正在尋找房主…'
     return {text, isError: false}
   }
-  if (everyoneReady) return {text: '雙方都準備好了！（對戰在階段 3 加入）', isError: false}
+  if (everyoneReady) return {text: '雙方都準備好了，馬上開始！', isError: false}
+  if (players[selfId]?.profile?.ready) return {text: '等待對方準備…', isError: false}
   return {text: '選好武器後按「準備」。', isError: false}
 }
 
@@ -171,27 +191,12 @@ async function shareInvite(url: string): Promise<string | null> {
 
 function showConnectionInfo(
   parent: HTMLElement,
-  session: LobbySession,
+  session: RoomSession,
   inspect: (userId: string) => Promise<ConnectionInfo>
 ): () => void {
   const output = el('pre', 'debug-stats')
   parent.append(output)
-
-  const update = async () => {
-    const {players, selfId} = session.state()
-    const opponent = Object.values(players).find(player => player.userId !== selfId && player.online)
-    if (!opponent) {
-      output.textContent = '延遲 —'
-      return
-    }
-    try {
-      const {pingMs, route} = await inspect(opponent.userId)
-      output.textContent = `延遲 ${pingMs} ms（來回）\n路徑 ${route ?? '—'}`
-    } catch {
-      output.textContent = '延遲 測不到'
-    }
-  }
-  void update()
-  const timer = setInterval(() => void update(), 2000)
-  return () => clearInterval(timer)
+  return pollConnection(session, inspect, lines => {
+    output.textContent = lines.join('\n')
+  })
 }

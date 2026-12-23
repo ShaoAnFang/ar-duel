@@ -21,7 +21,12 @@ export type DebugOverlay = {
   stop: () => void
 }
 
-export function createDebugOverlay(video: HTMLVideoElement, tracker: PoseTracker): DebugOverlay {
+export function createDebugOverlay(
+  video: HTMLVideoElement,
+  tracker: PoseTracker,
+  /** 附加在面板最後的內容，例如連線延遲 */
+  extraLines: () => string[] = () => []
+): DebugOverlay {
   const canvas = el('canvas', 'video-layer debug-canvas')
   const stats = el('pre', 'debug-stats')
   const shots = el('pre', 'debug-stats')
@@ -57,7 +62,8 @@ export function createDebugOverlay(video: HTMLVideoElement, tracker: PoseTracker
       `畫面 ${fps} FPS`,
       `推論 ${inferenceMs.toFixed(0)} ms × ${inferencesPerSecond}/秒（${delegate}）`,
       `骨架延遲 ${latencyMs === null ? '—' : `${latencyMs.toFixed(0)} ms`}`,
-      `影片 ${video.videoWidth}×${video.videoHeight}`
+      `影片 ${video.videoWidth}×${video.videoHeight}`,
+      ...extraLines()
     ].join('\n')
   }
 
@@ -111,7 +117,10 @@ export function createDebugOverlay(video: HTMLVideoElement, tracker: PoseTracker
       measuredSince = performance.now()
       frameId = requestAnimationFrame(tick)
     },
-    stop: () => cancelAnimationFrame(frameId)
+    stop: () => {
+      cancelAnimationFrame(frameId)
+      canvas.remove()
+    }
   }
 }
 

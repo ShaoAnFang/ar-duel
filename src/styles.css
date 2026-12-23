@@ -325,8 +325,181 @@ button:focus-visible,
   background: #26303a;
 }
 
+/* ---- 結算 ---- */
+
+.final-score {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.final-score strong {
+  font-size: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+}
+
+/* ---- 對戰 ---- */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: 0 0 4px #000;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-top {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-left);
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.5);
+}
+
+.hud-time {
+  min-width: 2.6em;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.hud-hp {
+  position: absolute;
+  top: 50%;
+  left: var(--safe-left);
+  width: 150px;
+  display: grid;
+  gap: 4px;
+}
+
+.hud-hp strong,
+.hud-ammo strong {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.hp-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  background: #58d68d;
+  transform-origin: left;
+  transition: scale 150ms ease-out;
+}
+
+.hud-hp.low .hp-fill {
+  background: var(--head);
+}
+
+.hud-ammo {
+  position: absolute;
+  top: 32%;
+  right: var(--safe-right);
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.hud-ammo.low strong {
+  color: var(--torso);
+}
+
+.banner {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 28px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.65);
+  text-align: center;
+}
+
+.banner p {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.banner p:empty {
+  display: none;
+}
+
+.banner-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.banner-count {
+  font-size: 1.1rem;
+}
+
+.banner button {
+  pointer-events: auto;
+}
+
+.reload-button {
+  position: absolute;
+  right: calc(var(--safe-right) + 112px);
+  bottom: var(--safe-bottom);
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.7);
+  background: rgb(38 48 58 / 0.8);
+  font-weight: 700;
+}
+
+.reload-button:active {
+  background: #0b0f14;
+}
+
+.inactive .fire-button,
+.inactive .reload-button {
+  opacity: 0.4;
+}
+
+/* 這兩個階段的提示框比較高，會蓋到準心 */
+[data-phase='roundEnd'] .crosshair,
+[data-phase='paused'] .crosshair {
+  visibility: hidden;
+}
+
+/* 左上角是比分，debug 面板改放左下角 */
+.battle-screen .debug-panel {
+  top: auto;
+  bottom: var(--safe-bottom);
+  padding: 6px 8px;
+}
+
+.battle-screen .debug-stats {
+  margin-bottom: 2px;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.battle-screen .debug-reset {
+  display: none;
+}
+
 /* ---- 測試畫面 ---- */
 
+.battle-screen,
 .range-screen {
   position: absolute;
   inset: 0;

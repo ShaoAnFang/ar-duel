@@ -1,16 +1,17 @@
 import './styles.css'
 import {parseInvite, buildInviteUrl} from './core/invite'
 import type {PlayerProfile} from './core/types'
-import {createLobbySession} from './game/lobbySession'
 import type {Transport} from './net/transport'
 import {el} from './ui/dom'
 import {createHomeScreen} from './ui/screens/homeScreen'
-import {createLobbyScreen} from './ui/screens/lobbyScreen'
 import {createPermissionScreen, type PermissionScreen} from './ui/screens/permissionScreen'
 import {createRangeScreen} from './ui/screens/rangeScreen'
+import {startRoomFlow} from './ui/roomFlow'
 import {installTouchGuards} from './ui/touchGuards'
 import {createWakeLock} from './ui/wakeLock'
 import {CameraError, createCamera} from './vision/camera'
+import {createModelLoader} from './vision/modelLoader'
+import type {PoseTracker} from './vision/poseTracker'
 
 const query = new URLSearchParams(location.search)
 const debug = query.get('debug') === '1'
@@ -34,6 +35,7 @@ app.append(view, stage)
 
 const camera = createCamera(video)
 const wakeLock = createWakeLock()
+const model = createModelLoader(video, preferredDelegate)
 
 const show = (screen: HTMLElement) => stage.replaceChildren(screen)
 
@@ -81,17 +83,27 @@ async function enter(destination: Destination, name: string, screen: PermissionS
 }
 
 async function enterRange(screen: PermissionScreen): Promise<void> {
-  // MediaPipe 很大，用到時才載入，大廳可以更快出現
-  const {createPoseTracker} = await import('./vision/poseTracker')
-  const tracker = await createPoseTracker({
-    video,
-    preferredDelegate,
-    onProgress: megabytes =>
-      screen.showProgress(`正在下載辨識模型…已收到 ${megabytes.toFixed(1)} MB（約 20 MB）`)
-  })
+  const tracker = await waitForModel(megabytes =>
+    screen.showProgress(`正在下載辨識模型…已收到 ${megabytes.toFixed(1)} MB（約 20 MB）`)
+  )
   const range = createRangeScreen({video, view, camera, tracker, debug})
   show(range.root)
   range.start()
+}
+
+function waitForModel(onProgress: (megabytes: number) => void): Promise<PoseTracker> {
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      const state = model.state()
+      if (state.status === 'loading') return onProgress(state.megabytes)
+      stop()
+      if (state.status === 'ready') resolve(state.tracker)
+      else reject(new Error('辨識模型載入失敗'))
+    }
+    const stop = model.onChange(check)
+    model.load()
+    check()
+  })
 }
 
 async function enterLobby(
@@ -111,23 +123,9 @@ async function enterLobby(
       ? await createRoom(profile)
       : await joinInvitedRoom(destination.roomId, profile)
 
-  const inviteUrl = buildInviteUrl(location.href, transport.roomId)
   // 房主重新整理時，靠網址上的房間 ID 回到同一間
-  history.replaceState(null, '', inviteUrl)
-
-  const session = createLobbySession({transport, profile})
-  const lobby = createLobbyScreen({
-    session,
-    inviteUrl,
-    camera,
-    inspect: debug ? transport.inspect : null,
-    onLeave: () => {
-      lobby.dispose()
-      session.leave().catch(err => console.warn('離開房間時發生問題', err))
-      showHome()
-    }
-  })
-  show(lobby.root)
+  history.replaceState(null, '', buildInviteUrl(location.href, transport.roomId))
+  startRoomFlow({transport, profile, video, view, camera, model, debug, show, onExit: showHome})
 }
 
 installTouchGuards()

@@ -1,4 +1,4 @@
-import type {PlayerProfile} from '../core/types'
+import type {MatchState, PlayerProfile, ReloadMsg, ShotMsg, ShotResult} from '../core/types'
 
 export type NetErrorCode =
   | 'room-full'
@@ -39,6 +39,19 @@ export interface Transport {
 
   sendHeartbeat: (message: Heartbeat) => void
   onHeartbeat: (handler: (userId: string, message: Heartbeat) => void) => void
+
+  /** 玩家送給房主；內容已檢查過格式 */
+  sendShot: (message: ShotMsg) => void
+  onShot: (handler: (userId: string, message: ShotMsg) => void) => void
+  sendReload: (message: ReloadMsg) => void
+  onReload: (handler: (userId: string, message: ReloadMsg) => void) => void
+
+  /** 只有房主能送；其他人送出會被拒絕 */
+  publishMatch: (state: MatchState) => void
+  /** 只會收到別人（也就是房主）的狀態；最近一次的狀態也會立刻通知 */
+  onMatch: (handler: (state: MatchState) => void) => void
+  publishShotResult: (result: ShotResult) => void
+  onShotResult: (handler: (result: ShotResult) => void) => void
 
   onError: (handler: (error: NetError) => void) => void
   inspect: (userId: string) => Promise<ConnectionInfo>

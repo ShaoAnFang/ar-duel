@@ -2,18 +2,18 @@ import {NET} from '../config'
 import type {PlayerProfile} from '../core/types'
 import type {NetError, Transport} from '../net/transport'
 
-export type LobbyPlayer = {
+export type RoomPlayer = {
   userId: string
   /** 剛連上、資料還沒到時是 null */
   profile: PlayerProfile | null
   online: boolean
 }
 
-export type LobbyState = {
+export type RoomState = {
   selfId: string
   hostId: string
   roomId: string
-  players: Readonly<Record<string, LobbyPlayer>>
+  players: Readonly<Record<string, RoomPlayer>>
   /** 人到齊、都在線上而且都按了準備 */
   everyoneReady: boolean
   /** 找房主找太久了，該提示使用者檢查網路 */
@@ -22,9 +22,10 @@ export type LobbyState = {
   error: NetError | null
 }
 
-export type LobbySession = {
-  state: () => LobbyState
-  onChange: (handler: (state: LobbyState) => void) => void
+export type RoomSession = {
+  state: () => RoomState
+  /** 立刻通知一次，之後有變化再通知；回傳取消函式 */
+  onChange: (handler: (state: RoomState) => void) => () => void
   updateProfile: (changes: Partial<PlayerProfile>) => void
   /** 停止計時器並離開房間 */
   leave: () => Promise<void>
@@ -37,7 +38,7 @@ type Remote = {
   skewStreak: number
 }
 
-export type LobbyOptions = {
+export type RoomOptions = {
   transport: Transport
   profile: PlayerProfile
   /** 只會前進的時鐘，用來計算經過多久 */
@@ -46,7 +47,7 @@ export type LobbyOptions = {
   wallClock?: () => number
 }
 
-export function createLobbySession(options: LobbyOptions): LobbySession {
+export function createRoomSession(options: RoomOptions): RoomSession {
   const {transport, now = () => performance.now(), wallClock = () => Date.now()} = options
   const {selfId, hostId, roomId} = transport
   const isHost = selfId === hostId
@@ -55,7 +56,7 @@ export function createLobbySession(options: LobbyOptions): LobbySession {
   let error: NetError | null = null
   let searchingSince = now()
   const remotes = new Map<string, Remote>()
-  const handlers: ((state: LobbyState) => void)[] = []
+  const handlers = new Set<(state: RoomState) => void>()
   let timer: ReturnType<typeof setInterval> | undefined
   let leaving: Promise<void> | null = null
 
@@ -68,8 +69,8 @@ export function createLobbySession(options: LobbyOptions): LobbySession {
 
   const onlineRemotes = () => [...remotes.values()].filter(remote => remote.online)
 
-  const state = (): LobbyState => {
-    const players: Record<string, LobbyPlayer> = {[selfId]: {userId: selfId, profile, online: true}}
+  const state = (): RoomState => {
+    const players: Record<string, RoomPlayer> = {[selfId]: {userId: selfId, profile, online: true}}
     for (const [userId, remote] of remotes) {
       players[userId] = {userId, profile: remote.profile, online: remote.online}
     }
@@ -95,7 +96,8 @@ export function createLobbySession(options: LobbyOptions): LobbySession {
     const signature = JSON.stringify(next)
     if (signature === lastSent) return
     lastSent = signature
-    handlers.forEach(handler => handler(next))
+    // 處理函式可能又改了狀態（例如開賽後取消準備），每次都給最新的，才不會用舊資料蓋掉新畫面
+    handlers.forEach(handler => handler(state()))
   }
 
   /** 收到對方任何訊息都代表還在線上 */
@@ -176,8 +178,9 @@ export function createLobbySession(options: LobbyOptions): LobbySession {
   return {
     state,
     onChange: handler => {
-      handlers.push(handler)
+      handlers.add(handler)
       handler(state())
+      return () => handlers.delete(handler)
     },
     updateProfile: changes => {
       profile = {...profile, ...changes}
@@ -185,7 +188,7 @@ export function createLobbySession(options: LobbyOptions): LobbySession {
       notify()
     },
     leave: () => {
-      handlers.length = 0
+      handlers.clear()
       return disconnect()
     }
   }

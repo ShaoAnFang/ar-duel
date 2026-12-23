@@ -4,6 +4,7 @@ import type {Camera} from '../../vision/camera'
 import {watchCamera} from '../../vision/cameraWatch'
 import type {PoseTracker} from '../../vision/poseTracker'
 import {createCameraLostCover} from '../cameraLost'
+import {createCrosshair} from '../crosshair'
 import {createDebugOverlay} from '../debugOverlay'
 import {el} from '../dom'
 
@@ -28,9 +29,7 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
   const {video, view, camera, tracker, debug} = options
 
   const overlay = debug ? createDebugOverlay(video, tracker) : null
-  const crosshair = el('div', 'crosshair')
-  const result = el('div', 'shot-result')
-  result.setAttribute('role', 'status')
+  const crosshair = createCrosshair()
   const lost = createCameraLostCover(camera, () => tracker.start())
 
   const fire = el('button', 'fire-button', '開火')
@@ -41,7 +40,7 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
     shoot()
   })
 
-  const root = el('main', 'range-screen', crosshair, result, fire)
+  const root = el('main', 'range-screen', ...crosshair.elements, fire)
   if (overlay) {
     view.append(overlay.canvas)
     root.append(overlay.panel)
@@ -59,17 +58,8 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
   }
 
   const showResult = ({part, reason}: HitResult) => {
-    result.textContent = part ? PART_LABEL[part] : reason === 'hit' ? '' : MISS_LABEL[reason]
-    for (const element of [crosshair, result]) {
-      element.dataset.part = part ?? 'miss'
-      // 重新觸發動畫：連續開火時每一槍都要有反應
-      element.getAnimations().forEach(animation => animation.cancel())
-    }
-    crosshair.animate([{scale: 1.35}, {scale: 1}], {duration: 140, easing: 'ease-out'})
-    result.animate([{opacity: 1}, {opacity: 1, offset: 0.7}, {opacity: 0}], {
-      duration: 1200,
-      fill: 'forwards'
-    })
+    crosshair.kick()
+    crosshair.showHit(part, part ? PART_LABEL[part] : reason === 'hit' ? '' : MISS_LABEL[reason])
   }
 
   watchCamera(camera, {

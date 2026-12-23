@@ -91,3 +91,30 @@ export const WEAPONS = {
 } as const
 
 export type WeaponId = keyof typeof WEAPONS
+
+export const MATCH = {
+  maxHp: 500,
+  roundMs: 90_000,
+  winsNeeded: 3,
+  countdownMs: 5000,
+  /** 回合之間的休息，結束後直接開始下一回合 */
+  roundBreakMs: 5000,
+
+  /** 有人死亡後等這麼久才結束回合。死者在這段時間送到的致命一槍仍然算數，該回合平手 */
+  tradeWindowMs: 150,
+  /** 射擊間隔最短可以是武器規格的幾倍，容許網路造成的誤差 */
+  minFireIntervalRatio: 0.8,
+
+  /** 對手離線後等待重連的時間，逾時就結束比賽 */
+  reconnectMs: 10_000,
+  /** 重連後的倒數，讓雙方有時間重新瞄準 */
+  resumeCountdownMs: 3000,
+
+  hostTickMs: 50,
+  /** 沒有變化時也定期廣播，讓各手機校正剩餘時間 */
+  syncIntervalMs: 1000,
+  /** 剛開過槍的這段時間內，房主的彈藥數可能還沒算到最新一槍，先相信本機的數字 */
+  ammoSettleMs: 400,
+  /** 按下換彈後這麼久房主都沒有回應，就讓玩家可以再按一次 */
+  reloadConfirmMs: 1000
+} as const

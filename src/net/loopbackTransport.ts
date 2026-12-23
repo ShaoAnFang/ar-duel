@@ -1,4 +1,4 @@
-import type {PlayerProfile} from '../core/types'
+import type {MatchState, PlayerProfile, ReloadMsg, ShotMsg, ShotResult} from '../core/types'
 import type {Heartbeat, NetError, Transport} from './transport'
 
 type Member = {
@@ -11,6 +11,10 @@ type Member = {
     disconnect: ((userId: string) => void)[]
     profile: ((userId: string, profile: PlayerProfile) => void)[]
     heartbeat: ((userId: string, message: Heartbeat) => void)[]
+    shot: ((userId: string, message: ShotMsg) => void)[]
+    reload: ((userId: string, message: ReloadMsg) => void)[]
+    match: ((state: MatchState) => void)[]
+    shotResult: ((result: ShotResult) => void)[]
     error: ((error: NetError) => void)[]
   }
 }
@@ -27,6 +31,7 @@ export type LoopbackHub = {
 /** 測試用：在記憶體內互傳，不需要網路。訊息會延遲 latencyMs 送達，並複製一份避免共用物件。 */
 export function createLoopbackHub(hostId: string, latencyMs = 5): LoopbackHub {
   const members = new Map<string, Member>()
+  let lastMatch: MatchState | null = null
 
   const others = (userId: string) => {
     if (!members.get(userId)?.connected) return []
@@ -49,6 +54,24 @@ export function createLoopbackHub(hostId: string, latencyMs = 5): LoopbackHub {
       other.handlers.profile.forEach(handler => handler(userId, structuredClone(member.profile)))
       member.handlers.profile.forEach(handler => handler(otherId, structuredClone(other.profile)))
     }
+    // 和 trystero 的 makeState 一樣，重新連上會拿到最近一次的狀態
+    if (userId !== hostId) replayMatch(member.handlers.match)
+  }
+
+  const replayMatch = (handlers: ((state: MatchState) => void)[]) => {
+    if (lastMatch) handlers.forEach(handler => handler(structuredClone(lastMatch as MatchState)))
+  }
+
+  /** 送給特定一人 */
+  const sendTo = (fromId: string, toId: string, deliver: (receiver: Member) => void) => {
+    const receiver = members.get(toId)
+    broadcast(fromId, other => {
+      if (other === receiver) deliver(other)
+    })
+  }
+
+  const assertHost = (userId: string) => {
+    if (userId !== hostId) throw new Error('只有房主可以送出比賽狀態')
   }
 
   const setConnected = (userId: string, connected: boolean) => {
@@ -82,6 +105,10 @@ export function createLoopbackHub(hostId: string, latencyMs = 5): LoopbackHub {
         disconnect: [],
         profile: [],
         heartbeat: [],
+        shot: [],
+        reload: [],
+        match: [],
+        shotResult: [],
         error: []
       }
       const transport: Transport = {
@@ -109,6 +136,34 @@ export function createLoopbackHub(hostId: string, latencyMs = 5): LoopbackHub {
             receiver.handlers.heartbeat.forEach(handler => handler(userId, {...message}))
           ),
         onHeartbeat: handler => handlers.heartbeat.push(handler),
+        sendShot: message =>
+          sendTo(userId, hostId, host =>
+            host.handlers.shot.forEach(handler => handler(userId, {...message}))
+          ),
+        onShot: handler => handlers.shot.push(handler),
+        sendReload: message =>
+          sendTo(userId, hostId, host =>
+            host.handlers.reload.forEach(handler => handler(userId, {...message}))
+          ),
+        onReload: handler => handlers.reload.push(handler),
+        publishMatch: state => {
+          assertHost(userId)
+          lastMatch = structuredClone(state)
+          broadcast(userId, receiver =>
+            receiver.handlers.match.forEach(handler => handler(structuredClone(state)))
+          )
+        },
+        onMatch: handler => {
+          handlers.match.push(handler)
+          if (userId !== hostId) replayMatch([handler])
+        },
+        publishShotResult: result => {
+          assertHost(userId)
+          broadcast(userId, receiver =>
+            receiver.handlers.shotResult.forEach(handler => handler({...result}))
+          )
+        },
+        onShotResult: handler => handlers.shotResult.push(handler),
         onError: handler => handlers.error.push(handler),
         inspect: async () => ({pingMs: latencyMs * 2, route: '記憶體'}),
         leave: async () => {
