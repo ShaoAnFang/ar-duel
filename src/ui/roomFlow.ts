@@ -9,6 +9,7 @@ import type {Transport} from '../net/transport'
 import type {Camera} from '../vision/camera'
 import type {ModelLoader} from '../vision/modelLoader'
 import type {GameAudio} from './audio'
+import type {Fullscreen} from './fullscreen'
 import {createBattleScreen} from './screens/battleScreen'
 import {createLobbyScreen} from './screens/lobbyScreen'
 import {createResultScreen} from './screens/resultScreen'
@@ -22,6 +23,7 @@ export type RoomFlowOptions = {
   model: ModelLoader
   audio: GameAudio
   debug: boolean
+  fullscreen: Fullscreen
   show: (screen: HTMLElement) => void
   onExit: () => void
 }
@@ -30,7 +32,7 @@ type ScreenName = 'lobby' | 'battle' | 'result'
 
 /** 進房之後的畫面切換：大廳 → 對戰 → 結算，全部由房主的比賽狀態決定 */
 export function startRoomFlow(options: RoomFlowOptions): void {
-  const {transport, profile, video, view, camera, model, audio, debug, show, onExit} = options
+  const {transport, profile, video, view, camera, model, audio, debug, fullscreen, show, onExit} = options
 
   const room = createRoomSession({transport, profile})
   const host =
@@ -95,6 +97,7 @@ export function startRoomFlow(options: RoomFlowOptions): void {
       inviteUrl: buildInviteUrl(location.href, transport.roomId),
       camera,
       model,
+      fullscreen,
       inspect,
       onLeave: leave
     })

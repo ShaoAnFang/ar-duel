@@ -8,7 +8,10 @@ const BAR_VISIBLE = 'bar-visible'
  * 從主畫面圖示打開，本來就沒有網址列。
  * iOS 加入後第一次打開時 display-mode 仍可能是 browser，所以也要看 navigator.standalone。
  */
-export const isInstalledApp = (): boolean =>
+export const isInstalledApp = (): boolean => installed
+
+// 只在載入時判斷一次：進入網頁全螢幕後 display-mode 也會變，會誤認成從圖示打開
+const installed =
   (navigator as {standalone?: boolean}).standalone === true ||
   !matchMedia('(display-mode: browser)').matches
 

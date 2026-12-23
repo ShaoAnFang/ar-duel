@@ -1,4 +1,6 @@
 import './styles.css'
+import {CAMERA} from './config'
+import {describeCameraWait} from './core/cameraHelp'
 import {parseInvite, buildInviteUrl} from './core/invite'
 import type {PlayerProfile} from './core/types'
 import type {Transport} from './net/transport'
@@ -78,23 +80,43 @@ function showPermission(destination: Destination): void {
 }
 
 async function enter(destination: Destination, name: string, screen: PermissionScreen): Promise<void> {
-  // 音效、全螢幕和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
+  // 音效和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
   audio.unlock()
   const motionAnswered = destination.kind === 'range' ? null : requestMotion()
-  fullscreen.enter()
   try {
     // 兩個權限視窗依序出現，不要同時跳
     await motionAnswered
     // 一定要先開相機再連線：Safari 取得相機權限後才會提供區網位址
     screen.showProgress('正在開啟相機…')
-    await camera.start()
+    await startCamera(screen)
+    if (isAbandoned(screen)) return
+    // 有畫面後才進全螢幕：權限視窗、通知和網址列都要看得到，使用者才有辦法允許相機
+    fullscreen.enter()
+    wakeLock.acquire()
     if (destination.kind === 'range') await enterRange(screen)
     else await enterLobby(destination, name, screen)
-    wakeLock.acquire()
   } catch (err) {
     console.error(err)
+    if (isAbandoned(screen)) return
     camera.stop()
+    wakeLock.release()
+    fullscreen.exit()
     screen.showError(err instanceof CameraError ? err.message : '載入失敗，請確認網路後再試一次。')
+  }
+}
+
+/** 等待期間按了「回首頁」，後面的步驟都不用做了 */
+const isAbandoned = (screen: PermissionScreen): boolean => !screen.root.isConnected
+
+async function startCamera(screen: PermissionScreen): Promise<void> {
+  const waiting = setTimeout(
+    () => screen.showProgress(describeCameraWait(navigator.userAgent)),
+    CAMERA.slowStartMs
+  )
+  try {
+    await camera.start()
+  } finally {
+    clearTimeout(waiting)
   }
 }
 
@@ -102,6 +124,7 @@ async function enterRange(screen: PermissionScreen): Promise<void> {
   const tracker = await waitForModel(megabytes =>
     screen.showProgress(`正在下載辨識模型…已收到 ${megabytes.toFixed(1)} MB（約 20 MB）`)
   )
+  if (isAbandoned(screen)) return
   const range = createRangeScreen({video, view, camera, tracker, debug})
   show(range.root)
   range.start()
@@ -138,13 +161,19 @@ async function enterLobby(
     destination.kind === 'create'
       ? await createRoom(profile)
       : await joinInvitedRoom(destination.roomId, profile)
+  if (isAbandoned(screen)) {
+    await transport.leave()
+    return
+  }
 
   // 房主重新整理時，靠網址上的房間 ID 回到同一間
   history.replaceState(null, '', buildInviteUrl(location.href, transport.roomId))
-  startRoomFlow({transport, profile, video, view, camera, model, audio, debug, show, onExit: showHome})
+  startRoomFlow({transport, profile, video, view, camera, model, audio, debug, fullscreen, show, onExit: showHome})
 }
 
 installTouchGuards()
+// Chrome 的安裝通知會蓋住「允許相機」的通知，首頁已經有加入主畫面的說明
+addEventListener('beforeinstallprompt', event => event.preventDefault())
 installIPhoneViewport()
 // 頁面開著時又點了另一個邀請連結，只會改變 # 後面，不會重新載入
 addEventListener('hashchange', () => location.reload())

@@ -63,7 +63,11 @@
 - **進入比賽後會自動取消「準備」**，否則打完會立刻開始下一場。
 - **會移動或縮放影片的效果，準心要一起動**：受傷晃動同時作用在 `.view` 和對戰畫面；瞄準放大只能以中心縮放 `.view`。離開對戰畫面要還原 `view.style.scale`。
 - **紅框不能改成每次受傷都重新閃**：`FEEL.hurtHoldMs` 讓它每秒最多明暗 3 次，這是避免誘發光敏性癲癇的安全限制，不要低於 334。
-- **音效、全螢幕和動作感測器只能在點擊的當下啟用**，要放在任何 `await` 之前。
+- **音效和動作感測器只能在點擊的當下啟用**，要放在任何 `await` 之前。
+- **拿到相機畫面後才能進全螢幕**：Android 的權限通知和網址列都要看得到，使用者才能允許相機；失敗時要退出全螢幕。點擊的授權在權限視窗後可能已過期，`fullscreen.enter()` 會等下一次點擊再進入。
+- **使用者自己退出全螢幕後不能自動搶回來**，只能由大廳的「全螢幕」按鈕再進入。
+- **Android 的相機權限有兩層**（網站、手機系統給 Chrome 的），被拒時錯誤內容完全相同。`core/cameraHelp.ts` 靠網站權限狀態和被拒的速度區分，給不同的步驟。
+- **`manifest` 的 `display` 不能用 `fullscreen`**：從 Android 主畫面圖示打開時會沒有辦法退出。
 - **`rotationRate` 的 alpha/beta/gamma 是繞 x/y/z 軸**，和 `deviceorientation` 的同名欄位定義不同。
 - **隱藏網址列兩個平台做法不同**：Android 用 `requestFullscreen` 並鎖定橫向（`ui/fullscreen.ts`）；iPhone 沒有開放，改成把頁面撐高讓使用者往上滑（`ui/iphoneViewport.ts`）。
 - **iPhone 上 `html` 的 `.tall-page` 不能拿掉**：Safari 靠它收起網址列；從主畫面圖示橫拿打開時，iOS 會少算一條高度（WebKit 336512），也靠它修正。畫面都要用 `position: fixed`。

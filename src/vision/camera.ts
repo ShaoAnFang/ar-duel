@@ -1,4 +1,6 @@
 import {CAMERA} from '../config'
+import {describeCameraDenial} from '../core/cameraHelp'
+import {isInstalledApp} from '../ui/iphoneViewport'
 
 /** 已經轉成使用者看得懂的說明，可以直接顯示 */
 export class CameraError extends Error {
@@ -76,6 +78,7 @@ async function openRearCamera(): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new CameraError('這個瀏覽器不支援相機，請改用 Safari 或 Chrome 開啟。')
   }
+  const requestedAt = performance.now()
   try {
     return await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -86,16 +89,21 @@ async function openRearCamera(): Promise<MediaStream> {
       }
     })
   } catch (err) {
-    throw new CameraError(describeCameraError(err), {cause: err})
+    throw new CameraError(await describeCameraError(err, performance.now() - requestedAt), {cause: err})
   }
 }
 
-function describeCameraError(err: unknown): string {
+async function describeCameraError(err: unknown, elapsedMs: number): Promise<string> {
   const name = err instanceof DOMException ? err.name : ''
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return '沒有相機權限。請在瀏覽器的網站設定中允許使用相機，再重新整理。'
+      return describeCameraDenial({
+        userAgent: navigator.userAgent,
+        sitePermission: await querySitePermission(),
+        installed: isInstalledApp(),
+        elapsedMs
+      })
     case 'NotFoundError':
     case 'OverconstrainedError':
       return '找不到可用的相機。'
@@ -104,5 +112,14 @@ function describeCameraError(err: unknown): string {
       return '相機正被其他 App 使用，請關閉其他 App 後再試一次。'
     default:
       return `相機無法開啟（${name || String(err)}）。`
+  }
+}
+
+async function querySitePermission(): Promise<PermissionState | null> {
+  try {
+    return (await navigator.permissions.query({name: 'camera'})).state
+  } catch {
+    // 舊版瀏覽器不支援查詢相機權限
+    return null
   }
 }

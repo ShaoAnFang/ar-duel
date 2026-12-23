@@ -8,6 +8,7 @@ import type {ModelLoader} from '../../vision/modelLoader'
 import {createCameraLostCover} from '../cameraLost'
 import {button, el} from '../dom'
 import {pollConnection} from '../connectionInfo'
+import type {Fullscreen} from '../fullscreen'
 import {CLOCK_SKEWED, describeNetError, HOST_NOT_FOUND} from '../netMessages'
 
 export type LobbyScreenOptions = {
@@ -15,6 +16,7 @@ export type LobbyScreenOptions = {
   inviteUrl: string
   camera: Camera
   model: ModelLoader
+  fullscreen: Fullscreen
   /** debug 模式才有：查詢與對手的延遲和連線路徑 */
   inspect: ((userId: string) => Promise<ConnectionInfo>) | null
   onLeave: () => void
@@ -24,7 +26,7 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
   root: HTMLElement
   dispose: () => void
 } {
-  const {session, inviteUrl, camera, model, inspect, onLeave} = options
+  const {session, inviteUrl, camera, model, fullscreen, inspect, onLeave} = options
   const {selfId, hostId} = session.state()
   const isHost = selfId === hostId
 
@@ -55,10 +57,24 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
     session.updateProfile({ready: !current?.ready})
   })
 
+  const fullscreenButton = button('', 'text-button', () =>
+    fullscreen.isActive() ? fullscreen.exit() : fullscreen.enter()
+  )
+  const renderFullscreen = () => {
+    fullscreenButton.textContent = fullscreen.isActive() ? '離開全螢幕' : '全螢幕'
+  }
+  renderFullscreen()
+
   const root = el(
     'main',
     'lobby-screen scrollable',
-    el('header', 'lobby-header', el('h1', '', '大廳'), button('離開', 'text-button', onLeave))
+    el(
+      'header',
+      'lobby-header',
+      el('h1', '', '大廳'),
+      ...(fullscreen.available ? [fullscreenButton] : []),
+      button('離開', 'text-button', onLeave)
+    )
   )
   const main = el(
     'section',
@@ -107,6 +123,7 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
     onResumed: () => lost.hide(),
     onLost: message => lost.show(message)
   })
+  const stopFullscreen = fullscreen.onChange(renderFullscreen)
   const stopDebug = inspect ? showConnectionInfo(main, session, inspect) : () => {}
 
   return {
@@ -115,6 +132,7 @@ export function createLobbyScreen(options: LobbyScreenOptions): {
       stopRoom()
       stopModel()
       stopWatching()
+      stopFullscreen()
       stopDebug()
     }
   }

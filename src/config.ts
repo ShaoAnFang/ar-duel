@@ -2,7 +2,11 @@
 
 export const CAMERA = {
   idealWidth: 1280,
-  idealHeight: 720
+  idealHeight: 720,
+  /** 超過這個時間還沒有畫面，就提示使用者去允許權限 */
+  slowStartMs: 1500,
+  /** 權限在這個時間內就被拒絕，代表根本沒有跳出視窗讓人回答 */
+  fastestAnswerMs: 500
 } as const
 
 export const POSE = {
