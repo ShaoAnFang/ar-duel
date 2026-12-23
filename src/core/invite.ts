@@ -9,6 +9,12 @@ export function parseInvite(hash: string): string | null {
   return roomId && hostIdOf(roomId) ? roomId : null
 }
 
+/** 從掃描到的文字取出房間 ID。只看 # 後面，不會打開掃到的網址 */
+export function parseInviteText(text: string): string | null {
+  const hashAt = text.indexOf('#')
+  return hashAt < 0 ? null : parseInvite(text.slice(hashAt))
+}
+
 /** 保留目前的路徑與參數（例如 ?debug=1），只換掉 # 後面的部分 */
 export function buildInviteUrl(currentUrl: string, roomId: string): string {
   const url = new URL(currentUrl)

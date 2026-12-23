@@ -9,6 +9,13 @@ export const CAMERA = {
   fastestAnswerMs: 500
 } as const
 
+export const SCAN = {
+  /** 每隔多久掃描一次 QR Code */
+  intervalMs: 120,
+  /** 輪流使用的放大倍率 */
+  scales: [1, 1.5, 2]
+} as const
+
 export const POSE = {
   /** 每秒最多推論幾次 */
   maxInferencesPerSecond: 20,

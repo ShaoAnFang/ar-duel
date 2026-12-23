@@ -11,6 +11,7 @@ import {requestMotion} from './ui/motion'
 import {createHomeScreen} from './ui/screens/homeScreen'
 import {createPermissionScreen, type PermissionScreen} from './ui/screens/permissionScreen'
 import {createRangeScreen} from './ui/screens/rangeScreen'
+import {createScanScreen} from './ui/screens/scanScreen'
 import {startRoomFlow} from './ui/roomFlow'
 import {installIPhoneViewport} from './ui/iphoneViewport'
 import {installTouchGuards} from './ui/touchGuards'
@@ -58,6 +59,10 @@ function showHome(): void {
         audio.unlock()
         showPermission({kind: 'create', name})
       },
+      onJoinRoom: name => {
+        audio.unlock()
+        showPermission({kind: 'scan', name})
+      },
       onOpenRange: debug ? () => showPermission({kind: 'range'}) : null
     })
   )
@@ -65,8 +70,14 @@ function showHome(): void {
 
 type Destination =
   | {kind: 'create'; name: string}
+  /** 從邀請連結進來 */
   | {kind: 'join'; roomId: string}
+  /** 用這個網頁掃描房主的 QR Code */
+  | {kind: 'scan'; name: string}
   | {kind: 'range'}
+
+/** 進入大廳或測試畫面之前的畫面，用來顯示進度和錯誤 */
+type EntryScreen = Pick<PermissionScreen, 'root' | 'showProgress' | 'showError'>
 
 function showPermission(destination: Destination): void {
   const screen = createPermissionScreen({
@@ -83,18 +94,29 @@ async function enter(destination: Destination, name: string, screen: PermissionS
   // 音效和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
   audio.unlock()
   const motionAnswered = destination.kind === 'range' ? null : requestMotion()
-  try {
+  await attempt(screen, async () => {
     // 兩個權限視窗依序出現，不要同時跳
     await motionAnswered
     // 一定要先開相機再連線：Safari 取得相機權限後才會提供區網位址
     screen.showProgress('正在開啟相機…')
     await startCamera(screen)
     if (isAbandoned(screen)) return
-    // 有畫面後才進全螢幕：權限視窗、通知和網址列都要看得到，使用者才有辦法允許相機
-    fullscreen.enter()
-    wakeLock.acquire()
+    if (destination.kind === 'scan') return enterScan(destination.name, screen)
+    beginPlay()
     if (destination.kind === 'range') await enterRange(screen)
     else await enterLobby(destination, name, screen)
+  })
+}
+
+/** 有相機畫面後才能呼叫：權限視窗、通知和網址列都要看得到，使用者才有辦法允許相機 */
+function beginPlay(): void {
+  fullscreen.enter()
+  wakeLock.acquire()
+}
+
+async function attempt(screen: EntryScreen, task: () => Promise<void>): Promise<void> {
+  try {
+    await task()
   } catch (err) {
     console.error(err)
     if (isAbandoned(screen)) return
@@ -106,7 +128,7 @@ async function enter(destination: Destination, name: string, screen: PermissionS
 }
 
 /** 等待期間按了「回首頁」，後面的步驟都不用做了 */
-const isAbandoned = (screen: PermissionScreen): boolean => !screen.root.isConnected
+const isAbandoned = (screen: EntryScreen): boolean => !screen.root.isConnected
 
 async function startCamera(screen: PermissionScreen): Promise<void> {
   const waiting = setTimeout(
@@ -118,6 +140,24 @@ async function startCamera(screen: PermissionScreen): Promise<void> {
   } finally {
     clearTimeout(waiting)
   }
+}
+
+async function enterScan(name: string, screen: PermissionScreen): Promise<void> {
+  screen.showProgress('正在準備掃描…')
+  const scan = await createScanScreen({
+    video,
+    camera,
+    onFound: roomId =>
+      void attempt(scan, async () => {
+        // 掃描時不進全螢幕：會鎖定橫向，但大家習慣直拿手機掃描
+        beginPlay()
+        await enterLobby({kind: 'join', roomId}, name, scan)
+      }),
+    onBack: showHome
+  })
+  if (isAbandoned(screen)) return
+  show(scan.root)
+  scan.start()
 }
 
 async function enterRange(screen: PermissionScreen): Promise<void> {
@@ -148,7 +188,7 @@ function waitForModel(onProgress: (megabytes: number) => void): Promise<PoseTrac
 async function enterLobby(
   destination: Extract<Destination, {kind: 'create' | 'join'}>,
   name: string,
-  screen: PermissionScreen
+  screen: EntryScreen
 ): Promise<void> {
   screen.showProgress('正在準備連線…')
   const {createRoom, joinInvitedRoom} = await import('./net/trysteroTransport')

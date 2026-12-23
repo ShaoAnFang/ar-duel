@@ -164,7 +164,7 @@ function describeStatus(state: RoomState): {text: string; isError: boolean} {
   if (searchTimedOut) return {text: HOST_NOT_FOUND, isError: true}
   if (opponent && !opponent.online) return {text: '對方離線，正在等待重新連線…', isError: true}
   if (!opponent) {
-    const text = selfId === hostId ? '請對方用手機相機掃描 QR Code。' : '正在尋找房主…'
+    const text = selfId === hostId ? '請對方按「加入房間」，或用手機相機掃描 QR Code。' : '正在尋找房主…'
     return {text, isError: false}
   }
   if (everyoneReady) return {text: '雙方都準備好了，馬上開始！', isError: false}

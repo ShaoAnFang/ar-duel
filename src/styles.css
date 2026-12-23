@@ -240,6 +240,36 @@ button:focus-visible,
   color: #ff9aa9;
 }
 
+/* ---- 掃描 QR Code ---- */
+
+.scan-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  text-align: center;
+}
+
+.scan-frame {
+  flex: none;
+  width: min(60vmin, 320px);
+  aspect-ratio: 1;
+  border: 3px solid #fff;
+  border-radius: 16px;
+  /* 框外變暗 */
+  box-shadow: 0 0 0 100vmax rgb(11 15 20 / 0.6);
+}
+
+.scan-back {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-left);
+}
+
 /* ---- 大廳 ---- */
 
 .lobby-screen {

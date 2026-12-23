@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {detectInAppBrowser} from './inAppBrowser'
-import {buildInviteUrl, hostIdOf, parseInvite} from './invite'
+import {buildInviteUrl, hostIdOf, parseInvite, parseInviteText} from './invite'
 
 const HOST = '9fX2kLm8pQr7vBn3wZy4xT'
 const ROOM = `AbCdEfGh23456789~${HOST}`
@@ -27,6 +27,19 @@ describe('邀請網址', () => {
       expect(parseInvite(hash)).toBeNull()
     }
   )
+
+  it('從 QR Code 的文字取出房間', () => {
+    expect(parseInviteText(buildInviteUrl('https://example.com/ar/?debug=1', ROOM))).toBe(ROOM)
+  })
+
+  it.each([
+    ['其他網址', 'https://example.com/#top'],
+    ['沒有 # 的網址', `https://example.com/?room=${ROOM}`],
+    ['純文字', 'WIFI:S:home;T:WPA;P:12345678;;'],
+    ['空白', '']
+  ])('掃到%s不算邀請', (_name, text) => {
+    expect(parseInviteText(text)).toBeNull()
+  })
 
   it('從房間 ID 取出房主', () => {
     expect(hostIdOf(ROOM)).toBe(HOST)
