@@ -5,6 +5,7 @@ uniform vec2 uResolution;
 uniform vec4 uFrame;      // 圖片涵蓋的範圍：左、上、寬、高（螢幕上緣到下緣是 200）
 uniform float uFocal;
 uniform vec3 uRight, uDown, uForward, uPosition;
+uniform vec2 uLens;       // 景深：光圈半徑、對焦距離；半徑 0 是全部清楚
 uniform float uSlide;     // 滑套後退的距離
 uniform uint uSample;
 out vec4 outColor;

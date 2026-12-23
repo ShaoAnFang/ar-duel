@@ -9,5 +9,13 @@ void main() {
   vec3 flip = vec3(1, -1, 1);
   vec3 ro = vec3(dot(eye, uRight), dot(eye, uDown), dot(eye, uForward)) * flip;
   vec3 rd = vec3(dot(ray, uRight), dot(ray, uDown), dot(ray, uForward)) * flip;
+  if (uLens.x > 0.) {
+    // 景深：焦點在準星，離眼睛很近的照門會模糊，和真的瞄準時一樣
+    float a = 2. * PI * rnd(), r = uLens.x * sqrt(rnd());
+    vec3 focus = ro + rd * uLens.y / ray.z;
+    vec3 lens = vec3(cos(a), sin(a), 0) * r;
+    ro += vec3(dot(lens, uRight), dot(lens, uDown), dot(lens, uForward)) * flip;
+    rd = normalize(focus - ro);
+  }
   outColor = trace(ro, rd);
 }

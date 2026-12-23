@@ -143,12 +143,14 @@ export function createBattleScreen(options: BattleScreenOptions): {
 
   let aimPointer: number | null = null
   let canAct = false
-  const isAiming = () => aimPointer !== null && canAct
+  const isAiming = () => aimPointer !== null && canAct && !client.view().me?.reloading
   // 影片和 debug 疊圖都在 view 裡，以中心縮放，瞄準點仍然是影片的 (0.5, 0.5)
   const updateAim = () => {
-    view.style.scale = isAiming() ? String(FEEL.aimZoom) : ''
     const {me} = client.view()
-    if (me) weapon.update({...me, aiming: isAiming()})
+    const aiming = isAiming()
+    view.style.scale = me && aiming ? String(FEEL.aimZoom[me.weaponId]) : ''
+    root.classList.toggle('aiming', aiming)
+    if (me) weapon.update({...me, aiming})
   }
   const releaseAim = () => {
     aimPointer = null
@@ -171,8 +173,7 @@ export function createBattleScreen(options: BattleScreenOptions): {
   const stopMotion = watchMotion((rate, screenAngle, elapsedMs) => {
     if (prefersReducedMotion()) return
     sway = stepSway(sway, rate, screenAngle, elapsedMs, FEEL.sway)
-    const ratio = isAiming() ? FEEL.sway.aimRatio : 1
-    weapon.setSway({x: sway.x * ratio, y: sway.y * ratio})
+    weapon.setSway(sway)
   })
 
   // ---- 更新畫面 ----

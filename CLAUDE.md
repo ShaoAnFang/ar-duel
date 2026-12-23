@@ -45,6 +45,9 @@
 - 音效全部在 `ui/audio.ts` 即時合成。
 - 槍是事先算好的去背圖片（`src/assets/weapons/`），模型和光線追蹤渲染器在 `art/`，不會進到正式網站。改外型：改 `art/pistol.glsl` 或 `art/rifle.glsl`，執行 `npm run dev` 後用電腦的 Chrome 打開 `/art/index.html` 重新輸出，再放回 `src/assets/weapons/`。
 - `ui/weaponArt.ts` 的位置、範圍和槍口座標同時決定渲染視角和畫面擺放，改了一定要重新輸出圖片。
+- 每把槍有平常拿著（`hip`）和透過瞄具看出去（`aim`）兩組圖片。瞄準時準星頂端就是瞄準點，所以 `aim` 那組不能平移（手槍單發的後座力除外，會馬上回正），只能以準心為中心縮放或傾斜。
+- 瞄具高度在 GLSL 的 `SIGHT` 和 `ui/weaponArt.ts` 的 `sight.height` 各有一份，兩邊要一樣，準星才會對齊畫面中心。
+- 換彈時會暫時離開瞄準，換完如果還按著就自動回到瞄準。瞄準倍率在 `FEEL.aimZoom`，每把槍不同。
 
 ## 容易踩到的地方
 

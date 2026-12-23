@@ -21,17 +21,21 @@ float slideShape(vec3 p) {
   return smax(d, -cylZ(p - vec3(0, 1.9, 0), .17, .12, .02), .02);
 }
 
+/** 前後準星的頂端同高，瞄準時才會對齊 */
+const float SIGHT = 4.05;
 vec2 sights(vec3 p) {
-  vec3 q = p - vec3(0, 3.3, 1.15);
-  float d = box(q, vec3(1.02, .34, .55), .05);
-  d = smax(d, (q.y + q.z * .9 - .42) * .74, .04);
-  d = smax(d, -box(q - vec3(0, .3, 0), vec3(.19, .3, 1.), .02), .02);
-  q = p - vec3(0, 3.38, 16.5);
-  d = min(d, smax(box(q, vec3(.17, .4, .5), .03), (q.y + q.z * .7 - .55) * .8, .03));
+  vec3 q = p - vec3(0, SIGHT - .62, 1.2);
+  float d = box(q, vec3(1.08, .62, .62), .06);
+  d = smax(d, (q.y + q.z * .9 - .72) * .74, .04);
+  d = smax(d, (abs(q.x) + q.y * .35 - 1.2) * .94, .04);
+  // U 形缺口
+  d = smax(d, -max(min(length(q.xy - vec2(0, .18)) - .29, box2(q.xy - vec2(0, .6), vec2(.29, .42), .01)), abs(q.z) - 1.), .02);
+  q = p - vec3(0, SIGHT - .5, 16.4);
+  d = min(d, smax(box(q, vec3(.19, .5, .55), .03), (q.y + q.z * .8 - .72) * .78, .03));
   vec2 r = vec2(d, STEEL);
-  q = p - vec3(0, 3.34, .6);
-  r = U(r, vec2(cylZ(vec3(abs(q.x) - .56, q.yz), .135, .025, .01), WHITE));
-  return U(r, vec2(cylZ(p - vec3(0, 3.5, 16.), .115, .03, .01), FIBER));
+  q = p - vec3(0, SIGHT - .44, .58);
+  r = U(r, vec2(cylZ(vec3(abs(q.x) - .66, q.yz), .16, .025, .01), WHITE));
+  return U(r, vec2(cylZ(p - vec3(0, SIGHT - .2, 15.85), .13, .03, .01), FIBER));
 }
 
 vec2 gun(vec3 p) {

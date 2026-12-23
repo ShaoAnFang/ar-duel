@@ -8,19 +8,24 @@ import {FOCAL_LENGTH, WEAPON_FRAMES, weaponCamera} from '../src/ui/weaponArt'
 const SCENES = {pistol, rifle}
 /** 每次送出的區塊大小，單次繪製太久會被系統中斷 */
 const TILE = 128
+/** 滑套退到底的距離（公分） */
+const SLIDE_TRAVEL = 3.6
 
 /** 輸出到 src/assets/weapons/ 的圖片 */
 export const OUTPUTS = {
-  'pistol.webp': options => renderWeapon({weaponId: 'pistol', ...options}),
-  'pistol-open.webp': options => renderWeapon({weaponId: 'pistol', slide: 3.6, ...options}),
-  'rifle.webp': options => renderWeapon({weaponId: 'rifle', ...options}),
+  'pistol.webp': options => renderWeapon({weaponId: 'pistol', stance: 'hip', ...options}),
+  'pistol-open.webp': options => renderWeapon({weaponId: 'pistol', stance: 'hip', slide: SLIDE_TRAVEL, ...options}),
+  'pistol-aim.webp': options => renderWeapon({weaponId: 'pistol', stance: 'aim', ...options}),
+  'pistol-aim-open.webp': options => renderWeapon({weaponId: 'pistol', stance: 'aim', slide: SLIDE_TRAVEL, ...options}),
+  'rifle.webp': options => renderWeapon({weaponId: 'rifle', stance: 'hip', ...options}),
+  'rifle-aim.webp': options => renderWeapon({weaponId: 'rifle', stance: 'aim', ...options}),
   'flash.webp': () => render({source: `${common}\n${flash}`, width: 320, height: 320, samples: 1})
 }
 
 /** 光線追蹤出一張去背的槍，samples 越多雜點越少 */
-export function renderWeapon({weaponId, slide = 0, pixelsPerUnit = 6, samples = 1200, onProgress}) {
-  const frame = WEAPON_FRAMES[weaponId]
-  const {position, right, down, forward} = weaponCamera(weaponId)
+export function renderWeapon({weaponId, stance, slide = 0, pixelsPerUnit = 6, samples = 1200, onProgress}) {
+  const frame = WEAPON_FRAMES[weaponId][stance]
+  const {position, right, down, forward, lens} = weaponCamera(weaponId, stance)
   return render({
     source: `${common}\n${SCENES[weaponId]}\n${main}`,
     width: Math.round(frame.width * pixelsPerUnit),
@@ -34,7 +39,8 @@ export function renderWeapon({weaponId, slide = 0, pixelsPerUnit = 6, samples = 
       uPosition: position,
       uRight: right,
       uDown: down,
-      uForward: forward
+      uForward: forward,
+      uLens: lens
     }
   })
 }

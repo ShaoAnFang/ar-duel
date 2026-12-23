@@ -132,8 +132,8 @@ export const MATCH = {
 
 /** 只影響畫面和聲音，不影響判定 */
 export const FEEL = {
-  /** 按住瞄準時的放大倍率 */
-  aimZoom: 1.5,
+  /** 按住瞄準時的放大倍率。相機畫面是用放大的，倍率越高越模糊 */
+  aimZoom: {pistol: 2, rifle: 2.5} satisfies Record<WeaponId, number>,
 
   /**
    * 受傷紅框至少亮這麼久才開始淡出。連續受傷時會一直亮著而不是閃爍，
@@ -148,9 +148,7 @@ export const FEEL = {
     percentPerDegreePerSecond: 0.05,
     maxPercent: 5,
     /** 跟上手機轉動的速度，越大越遲鈍 */
-    followMs: 110,
-    /** 瞄準時晃動縮小 */
-    aimRatio: 0.35
+    followMs: 110
   }
 } as const
 

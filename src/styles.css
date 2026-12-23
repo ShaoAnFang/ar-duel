@@ -551,14 +551,19 @@ button:focus-visible,
   height: 50%;
   aspect-ratio: 1;
   pointer-events: none;
-  /* 槍一直在動，三層都固定成獨立圖層，才不用每個畫格重畫 */
-  will-change: translate;
 }
 
+/* 槍一直在動，每一層都固定成獨立圖層，才不用每個畫格重畫 */
+.weapon-sway,
 .weapon-pose,
+.weapon-sight,
 .weapon-kick {
   width: 100%;
   height: 100%;
+}
+
+.weapon-sway {
+  will-change: translate;
 }
 
 .weapon-kick {
@@ -572,11 +577,7 @@ button:focus-visible,
 }
 
 .weapon-pose {
-  transition: translate 220ms ease-in-out, rotate 220ms ease-in-out;
-}
-
-.weapon-pose.aiming {
-  translate: 6% 12%;
+  transition: translate 220ms ease-in-out, rotate 220ms ease-in-out, opacity 90ms;
 }
 
 .weapon-pose.reloading {
@@ -586,6 +587,32 @@ button:focus-visible,
 
 .weapon-pose.lowered {
   translate: 10% 130%;
+}
+
+/* 透過瞄具看出去的樣子。左上角就是準心，縮放和傾斜都以它為中心 */
+.weapon-sight,
+.weapon-kick.aim {
+  transform-origin: 0 0;
+}
+
+.weapon-sight {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  translate: 12% 40%;
+  transition: translate 130ms ease-out, opacity 90ms;
+}
+
+/* 舉起來：平常那組往準心移動並淡出，瞄準那組就定位 */
+.weapon-view.aiming .weapon-pose {
+  translate: -34% -14%;
+  opacity: 0;
+  transition-duration: 130ms, 130ms, 90ms;
+}
+
+.weapon-view.aiming .weapon-sight {
+  opacity: 1;
+  translate: 0 0;
 }
 
 .muzzle-flash {
@@ -643,6 +670,8 @@ button:focus-visible,
 }
 
 /* 這兩個階段的提示框比較高，會蓋到準心 */
+/* 瞄準時由槍上的準星代替準心 */
+.battle-screen.aiming .crosshair,
 [data-phase='roundEnd'] .crosshair,
 [data-phase='paused'] .crosshair {
   visibility: hidden;
