@@ -13,6 +13,7 @@ import type {Fullscreen} from './fullscreen'
 import {createBattleScreen} from './screens/battleScreen'
 import {createLobbyScreen} from './screens/lobbyScreen'
 import {createResultScreen} from './screens/resultScreen'
+import {preloadWeaponImages} from './weaponArt'
 
 export type RoomFlowOptions = {
   transport: Transport
@@ -120,6 +121,7 @@ export function startRoomFlow(options: RoomFlowOptions): void {
   document.addEventListener('visibilitychange', handleVisibility)
 
   model.load()
+  preloadWeaponImages()
   const stopModel = model.onChange(update)
   const stopClient = client.onChange(update)
 

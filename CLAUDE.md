@@ -42,7 +42,9 @@
 - 特效和音效的數值在 `FEEL`、`AUDIO`，都不影響判定。
 - 開火的聲音、火光、後座力在按下時就播；命中標記、傷害數字、受傷效果等房主的 `ShotResult`。
 - 提示音（倒數、換彈、勝負）由 `game/matchCues.ts` 比較前後狀態決定，在 `roomFlow` 播放，因為比賽結束時對戰畫面已經被換掉。
-- 音效全部在 `ui/audio.ts` 即時合成。槍在 `ui/weaponArt.ts` 用立方體定義再投影成 SVG，改外型就改那裡的尺寸和顏色。
+- 音效全部在 `ui/audio.ts` 即時合成。
+- 槍是事先算好的去背圖片（`src/assets/weapons/`），模型和光線追蹤渲染器在 `art/`，不會進到正式網站。改外型：改 `art/pistol.glsl` 或 `art/rifle.glsl`，執行 `npm run dev` 後用電腦的 Chrome 打開 `/art/index.html` 重新輸出，再放回 `src/assets/weapons/`。
+- `ui/weaponArt.ts` 的位置、範圍和槍口座標同時決定渲染視角和畫面擺放，改了一定要重新輸出圖片。
 
 ## 容易踩到的地方
 

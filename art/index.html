@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <title>輸出槍的圖片</title>
+    <style>
+      body { margin: 24px; background: #8a95a0; font-family: system-ui, sans-serif; }
+      figure { margin: 24px 0; }
+      canvas { display: block; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <h1>輸出槍的圖片</h1>
+    <p>用電腦的 Chrome 開啟，算完後把圖片下載到 <code>src/assets/weapons/</code>。網址加上 <code>?samples=20</code> 可以快速預覽，但雜點較多。</p>
+    <button type="button">開始計算（約 3 分鐘）</button>
+    <script type="module">
+      import {OUTPUTS} from './render.js'
+
+      const samples = Number(new URLSearchParams(location.search).get('samples')) || undefined
+      const button = document.querySelector('button')
+      button.addEventListener('click', async () => {
+        button.disabled = true
+        for (const [name, render] of Object.entries(OUTPUTS)) {
+          const figure = document.body.appendChild(document.createElement('figure'))
+          const image = await render({
+            samples,
+            onProgress: done => (figure.textContent = `${name} ${Math.round(done * 100)}%`)
+          })
+          const canvas = document.createElement('canvas')
+          canvas.width = image.width
+          canvas.height = image.height
+          canvas.getContext('2d').drawImage(image, 0, 0)
+          const link = document.createElement('a')
+          link.href = URL.createObjectURL(await image.convertToBlob({type: 'image/webp', quality: 0.9}))
+          link.download = name
+          link.textContent = `下載 ${name}`
+          figure.replaceChildren(link, canvas)
+        }
+        button.disabled = false
+      })
+    </script>
+  </body>
+</html>

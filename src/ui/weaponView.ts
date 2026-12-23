@@ -2,9 +2,20 @@ import {WEAPONS, type WeaponId} from '../config'
 import type {Point} from '../core/types'
 import {el} from './dom'
 import {prefersReducedMotion} from './effects'
-import {WEAPON_ART} from './weaponArt'
+import {FLASH_IMAGE, WEAPON_ART, type Frame} from './weaponArt'
 
-export type WeaponPose = {weaponId: WeaponId; reloading: boolean; aiming: boolean; alive: boolean}
+export type WeaponPose = {
+  weaponId: WeaponId
+  ammo: number
+  reloading: boolean
+  aiming: boolean
+  alive: boolean
+}
+
+/** 槍口火光的直徑，單位和 weaponArt 的座標相同。太大會擋住瞄準的目標 */
+const FLASH_SIZE = 66
+/** 滑套後退的時間 */
+const SLIDE_OPEN_MS = 65
 
 export type WeaponView = {
   root: HTMLElement
@@ -22,24 +33,38 @@ export function createWeaponView(): WeaponView {
   const root = el('div', 'weapon-view', pose)
   root.setAttribute('aria-hidden', 'true')
 
+  const flash = picture(FLASH_IMAGE, 'muzzle-flash')
+  const closed = picture('', '')
+  const open = picture('', '')
+  // 火光在槍的後面，會被槍身擋住一部分
+  kick.append(flash, closed, open)
+
   let shownWeapon: WeaponId | null = null
-  let flash: SVGGElement | null = null
+  let lockedOpen = false
 
   const draw = (weaponId: WeaponId) => {
     shownWeapon = weaponId
-    const {svg, muzzle} = WEAPON_ART[weaponId]
-    // 內容完全由 weaponArt 產生，沒有外部資料
-    kick.innerHTML = `<svg viewBox="0 0 100 100">${svg}
-      <g transform="translate(${muzzle.x} ${muzzle.y})"><g class="muzzle-flash">
-        <path d="${starPath(9, 17, 6)}" fill="#ffb347"/><path d="${starPath(7, 10, 4)}" fill="#fff3c4"/>
-      </g></g></svg>`
-    flash = kick.querySelector('.muzzle-flash')
+    const {image, openImage, frame, muzzle} = WEAPON_ART[weaponId]
+    closed.src = image
+    open.src = openImage ?? image
+    place(closed, frame)
+    place(open, frame)
+    place(flash, {
+      left: muzzle.x - FLASH_SIZE / 2,
+      top: muzzle.y - FLASH_SIZE / 2,
+      width: FLASH_SIZE,
+      height: FLASH_SIZE
+    })
   }
 
   return {
     root,
-    update: ({weaponId, reloading, aiming, alive}) => {
+    update: ({weaponId, ammo, reloading, aiming, alive}) => {
       if (weaponId !== shownWeapon) draw(weaponId)
+      // 打空後滑套會停在後面，換好彈才回來
+      lockedOpen = ammo === 0
+      closed.style.opacity = lockedOpen ? '0' : '1'
+      open.style.opacity = lockedOpen ? '1' : '0'
       pose.classList.toggle('reloading', reloading)
       pose.classList.toggle('aiming', aiming)
       pose.classList.toggle('lowered', !alive)
@@ -61,9 +86,12 @@ export function createWeaponView(): WeaponView {
         ],
         {duration: Math.max(fireIntervalMs, 140), easing: 'ease-out'}
       )
-      if (!flash) return
+      if (!lockedOpen) {
+        restart(closed, [{opacity: 0}, {opacity: 0}], {duration: SLIDE_OPEN_MS})
+        restart(open, [{opacity: 1}, {opacity: 1}], {duration: SLIDE_OPEN_MS})
+      }
       // 每次換角度和大小，連發時才不會像同一張貼圖在閃
-      const size = (automatic ? 0.7 : 1) * (0.85 + Math.random() * 0.3)
+      const size = (automatic ? 0.8 : 1) * (0.85 + Math.random() * 0.3)
       const turn = `${Math.random() * 360}deg`
       restart(
         flash,
@@ -87,11 +115,15 @@ function restart(element: Element, frames: Keyframe[], options: KeyframeAnimatio
   element.animate(frames, options)
 }
 
-function starPath(spikes: number, outer: number, inner: number): string {
-  const points = Array.from({length: spikes * 2}, (_, i) => {
-    const radius = i % 2 === 0 ? outer : inner
-    const angle = (i * Math.PI) / spikes
-    return `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`
-  })
-  return `M${points.join('L')}Z`
+function picture(url: string, className: string): HTMLImageElement {
+  const image = el('img', className)
+  image.alt = ''
+  image.draggable = false
+  if (url) image.src = url
+  return image
+}
+
+/** 外層的邊長是 100 單位，所以座標可以直接當百分比 */
+function place(image: HTMLImageElement, {left, top, width, height}: Frame): void {
+  Object.assign(image.style, {left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`})
 }
