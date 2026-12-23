@@ -5,5 +5,13 @@ export function installTouchGuards(): void {
   document.addEventListener('gesturestart', block)
   document.addEventListener('contextmenu', block)
   document.addEventListener('dblclick', block)
-  document.addEventListener('touchmove', block, {passive: false})
+  document.addEventListener(
+    'touchmove',
+    event => {
+      // 大廳等內容較長的畫面仍然要能單指捲動
+      const scrollable = event.target instanceof Element && event.target.closest('.scrollable')
+      if (!scrollable || event.touches.length > 1) event.preventDefault()
+    },
+    {passive: false}
+  )
 }

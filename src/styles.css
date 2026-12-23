@@ -43,29 +43,88 @@ button {
   touch-action: none;
 }
 
-/* ---- 開始畫面 ---- */
+/* 影片固定在最底層，.stage 放目前的畫面 */
+.view,
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
 
-.start-screen {
-  height: 100dvh;
-  overflow: auto;
+.view {
+  background: #000;
+}
+
+.scrollable {
+  overflow: hidden auto;
+  touch-action: pan-y;
+}
+
+input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---- 首頁、權限說明 ---- */
+
+.panel-screen {
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
   gap: 12px;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: #0b0f14;
   text-align: center;
 }
 
-.start-screen h1 {
+h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
 }
 
-.start-screen p {
+.panel-screen p {
   margin: 0;
-  max-width: 32em;
+  max-width: 34em;
   line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #3a1d1f;
+  color: #ffb3bd;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 280px);
+  text-align: left;
+}
+
+.name-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #3b4652;
+  border-radius: 10px;
+  background: #151b22;
+  color: inherit;
+  /* 小於 16px 時 iPhone 會自動放大整個頁面 */
+  font: inherit;
+  font-size: 16px;
+}
+
+.field-hint {
+  color: #ff9aa9;
+  font-size: 0.9rem;
+}
+
+.field-hint:empty {
+  display: none;
 }
 
 .safety {
@@ -85,37 +144,194 @@ button {
   color: #ffd97a;
 }
 
+.primary-button,
+.secondary-button,
+.text-button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
+}
+
 .primary-button {
   min-height: 48px;
   padding: 0 32px;
-  border-radius: 12px;
-  background: #e5383b;
+  background: #d62f33;
   font-weight: 700;
 }
 
-.primary-button:disabled {
+.secondary-button {
+  background: #26303a;
+}
+
+.text-button {
+  background: none;
+  color: #b8c4cf;
+}
+
+button:disabled {
   opacity: 0.5;
 }
 
+button:focus-visible,
+.name-input:focus-visible {
+  outline: 3px solid var(--limb);
+  outline-offset: 2px;
+}
+
 .status {
-  min-height: 1.6em;
+  margin: 0;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.status:empty {
+  display: none;
 }
 
 .status.error {
   color: #ff9aa9;
 }
 
+/* ---- 大廳 ---- */
+
+.lobby-screen {
+  height: 100%;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: rgb(11 15 20 / 0.86);
+}
+
+.lobby-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -8px 0 8px;
+}
+
+.lobby-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px 24px;
+}
+
+.invite {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+}
+
+.qr {
+  width: 200px;
+  height: 200px;
+  border-radius: 10px;
+}
+
+.lobby-main {
+  flex: 1 1 320px;
+  max-width: 520px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.players,
+.weapons {
+  display: grid;
+  gap: 8px;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: #1a222b;
+}
+
+.player strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player.empty {
+  background: none;
+  border: 1px dashed #4a5663;
+  color: #b8c4cf;
+}
+
+.tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #34404c;
+  font-size: 0.8rem;
+}
+
+.player-weapon {
+  flex: none;
+  margin-left: auto;
+  color: #b8c4cf;
+}
+
+.player-state {
+  flex: none;
+  min-width: 3.5em;
+  text-align: right;
+}
+
+.player[data-state='ready'] .player-state {
+  color: #7ee2a0;
+  font-weight: 700;
+}
+
+.player[data-state='offline'] .player-state {
+  color: #ff9aa9;
+}
+
+.weapons {
+  grid-template-columns: 1fr 1fr;
+}
+
+.weapon {
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #1a222b;
+  text-align: left;
+}
+
+.weapon span {
+  color: #b8c4cf;
+  font-size: 0.8rem;
+}
+
+.weapon[aria-pressed='true'] {
+  border-color: var(--torso);
+}
+
+.weapon[aria-pressed='true']:disabled {
+  opacity: 1;
+}
+
+.ready-button.is-ready {
+  background: #26303a;
+}
+
 /* ---- 測試畫面 ---- */
 
 .range-screen {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  overflow: hidden;
-  background: #000;
 }
 
-.view,
 .video-layer {
   position: absolute;
   inset: 0;

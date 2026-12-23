@@ -1,11 +1,16 @@
 import './styles.css'
+import {parseInvite, buildInviteUrl} from './core/invite'
+import type {PlayerProfile} from './core/types'
+import {createLobbySession} from './game/lobbySession'
+import type {Transport} from './net/transport'
 import {el} from './ui/dom'
+import {createHomeScreen} from './ui/screens/homeScreen'
+import {createLobbyScreen} from './ui/screens/lobbyScreen'
+import {createPermissionScreen, type PermissionScreen} from './ui/screens/permissionScreen'
 import {createRangeScreen} from './ui/screens/rangeScreen'
-import {createStartScreen} from './ui/screens/startScreen'
 import {installTouchGuards} from './ui/touchGuards'
 import {createWakeLock} from './ui/wakeLock'
 import {CameraError, createCamera} from './vision/camera'
-import {createPoseTracker, type PoseTracker} from './vision/poseTracker'
 
 const query = new URLSearchParams(location.search)
 const debug = query.get('debug') === '1'
@@ -22,38 +27,113 @@ video.autoplay = true
 video.setAttribute('playsinline', '')
 video.setAttribute('muted', '')
 
+// 影片固定在最底層，換畫面時不移動它；<video> 一旦離開 DOM 就會暫停播放
+const view = el('div', 'view', video)
+const stage = el('div', 'stage')
+app.append(view, stage)
+
 const camera = createCamera(video)
 const wakeLock = createWakeLock()
-/** 相機失敗重試時，不用重新下載模型 */
-let tracker: PoseTracker | null = null
 
-const startScreen = createStartScreen(() => void begin())
+const show = (screen: HTMLElement) => stage.replaceChildren(screen)
 
-async function begin(): Promise<void> {
-  try {
-    startScreen.showProgress('正在開啟相機…')
-    await camera.start()
-
-    startScreen.showProgress('正在下載辨識模型…')
-    tracker ??= await createPoseTracker({
-      video,
-      preferredDelegate,
-      onProgress: megabytes =>
-        startScreen.showProgress(`正在下載辨識模型…已收到 ${megabytes.toFixed(1)} MB（約 20 MB）`)
+function showHome(): void {
+  camera.stop()
+  wakeLock.release()
+  history.replaceState(null, '', location.pathname + location.search)
+  show(
+    createHomeScreen({
+      onCreateRoom: name => showPermission({kind: 'create', name}),
+      onOpenRange: debug ? () => showPermission({kind: 'range'}) : null
     })
+  )
+}
 
-    const range = createRangeScreen({video, camera, tracker, debug})
-    app?.replaceChildren(range.root)
-    range.start()
+type Destination =
+  | {kind: 'create'; name: string}
+  | {kind: 'join'; roomId: string}
+  | {kind: 'range'}
+
+function showPermission(destination: Destination): void {
+  const screen = createPermissionScreen({
+    title: destination.kind === 'join' ? '加入對戰' : '開始之前',
+    confirmLabel: destination.kind === 'join' ? '允許相機並加入' : '允許使用相機',
+    askName: destination.kind === 'join',
+    onConfirm: name => void enter(destination, name, screen),
+    onBack: showHome
+  })
+  show(screen.root)
+}
+
+async function enter(destination: Destination, name: string, screen: PermissionScreen): Promise<void> {
+  try {
+    // 一定要先開相機再連線：Safari 取得相機權限後才會提供區網位址
+    screen.showProgress('正在開啟相機…')
+    await camera.start()
+    if (destination.kind === 'range') await enterRange(screen)
+    else await enterLobby(destination, name, screen)
     wakeLock.acquire()
   } catch (err) {
     console.error(err)
     camera.stop()
-    startScreen.showError(
-      err instanceof CameraError ? err.message : '辨識模型載入失敗，請確認網路後再試一次。'
-    )
+    screen.showError(err instanceof CameraError ? err.message : '載入失敗，請確認網路後再試一次。')
   }
 }
 
+async function enterRange(screen: PermissionScreen): Promise<void> {
+  // MediaPipe 很大，用到時才載入，大廳可以更快出現
+  const {createPoseTracker} = await import('./vision/poseTracker')
+  const tracker = await createPoseTracker({
+    video,
+    preferredDelegate,
+    onProgress: megabytes =>
+      screen.showProgress(`正在下載辨識模型…已收到 ${megabytes.toFixed(1)} MB（約 20 MB）`)
+  })
+  const range = createRangeScreen({video, view, camera, tracker, debug})
+  show(range.root)
+  range.start()
+}
+
+async function enterLobby(
+  destination: Extract<Destination, {kind: 'create' | 'join'}>,
+  name: string,
+  screen: PermissionScreen
+): Promise<void> {
+  screen.showProgress('正在準備連線…')
+  const {createRoom, joinInvitedRoom} = await import('./net/trysteroTransport')
+  const profile: PlayerProfile = {
+    name: destination.kind === 'create' ? destination.name : name,
+    weaponId: 'pistol',
+    ready: false
+  }
+  const transport: Transport =
+    destination.kind === 'create'
+      ? await createRoom(profile)
+      : await joinInvitedRoom(destination.roomId, profile)
+
+  const inviteUrl = buildInviteUrl(location.href, transport.roomId)
+  // 房主重新整理時，靠網址上的房間 ID 回到同一間
+  history.replaceState(null, '', inviteUrl)
+
+  const session = createLobbySession({transport, profile})
+  const lobby = createLobbyScreen({
+    session,
+    inviteUrl,
+    camera,
+    inspect: debug ? transport.inspect : null,
+    onLeave: () => {
+      lobby.dispose()
+      session.leave().catch(err => console.warn('離開房間時發生問題', err))
+      showHome()
+    }
+  })
+  show(lobby.root)
+}
+
 installTouchGuards()
-app.replaceChildren(startScreen.root)
+// 頁面開著時又點了另一個邀請連結，只會改變 # 後面，不會重新載入
+addEventListener('hashchange', () => location.reload())
+
+const invitedRoomId = parseInvite(location.hash)
+if (invitedRoomId) showPermission({kind: 'join', roomId: invitedRoomId})
+else showHome()

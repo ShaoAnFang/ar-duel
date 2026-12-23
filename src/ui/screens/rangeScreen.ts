@@ -1,9 +1,11 @@
 import {hitTest, type HitReason, type HitResult} from '../../core/hitTest'
 import type {BodyPart} from '../../core/types'
 import type {Camera} from '../../vision/camera'
+import {watchCamera} from '../../vision/cameraWatch'
 import type {PoseTracker} from '../../vision/poseTracker'
+import {createCameraLostCover} from '../cameraLost'
 import {createDebugOverlay} from '../debugOverlay'
-import {button, el} from '../dom'
+import {el} from '../dom'
 
 const PART_LABEL: Record<BodyPart, string> = {head: '頭部', torso: '軀幹', limb: '四肢'}
 const MISS_LABEL: Record<Exclude<HitReason, 'hit'>, string> = {
@@ -14,6 +16,8 @@ const MISS_LABEL: Record<Exclude<HitReason, 'hit'>, string> = {
 
 export type RangeScreenOptions = {
   video: HTMLVideoElement
+  /** 放影片的容器，debug 疊圖要加在裡面才會跟影片一起縮放 */
+  view: HTMLElement
   camera: Camera
   tracker: PoseTracker
   debug: boolean
@@ -21,21 +25,13 @@ export type RangeScreenOptions = {
 
 /** 單機命中測試畫面：對準、開火、顯示打中的部位 */
 export function createRangeScreen(options: RangeScreenOptions): {root: HTMLElement; start: () => void} {
-  const {video, camera, tracker, debug} = options
+  const {video, view, camera, tracker, debug} = options
 
   const overlay = debug ? createDebugOverlay(video, tracker) : null
   const crosshair = el('div', 'crosshair')
   const result = el('div', 'shot-result')
   result.setAttribute('role', 'status')
-
-  const interruptedText = el('p', '', '相機已中斷')
-  const interrupted = el(
-    'div',
-    'cover',
-    interruptedText,
-    button('重新啟動相機', 'primary-button', () => void restartCamera())
-  )
-  interrupted.hidden = true
+  const lost = createCameraLostCover(camera, () => tracker.start())
 
   const fire = el('button', 'fire-button', '開火')
   fire.type = 'button'
@@ -45,10 +41,12 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
     shoot()
   })
 
-  const root = el('main', 'range-screen', el('div', 'view', video, ...(overlay ? [overlay.canvas] : [])))
-  root.append(crosshair, result, fire)
-  if (overlay) root.append(overlay.panel)
-  root.append(interrupted, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
+  const root = el('main', 'range-screen', crosshair, result, fire)
+  if (overlay) {
+    view.append(overlay.canvas)
+    root.append(overlay.panel)
+  }
+  root.append(lost.root, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
 
   const shoot = () => {
     const shot = hitTest({
@@ -74,36 +72,16 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
     })
   }
 
-  const showInterrupted = (message: string) => {
-    tracker.stop()
-    interruptedText.textContent = message
-    interrupted.hidden = false
-  }
-
-  const restartCamera = async () => {
-    try {
-      await camera.start()
-      interrupted.hidden = true
+  watchCamera(camera, {
+    onHidden: () => tracker.stop(),
+    onResumed: () => {
+      lost.hide()
       tracker.start()
-    } catch (err) {
-      showInterrupted(err instanceof Error ? err.message : String(err))
-    }
-  }
-
-  camera.onInterrupted(() => showInterrupted('相機已中斷'))
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
+    },
+    onLost: message => {
       tracker.stop()
-      return
+      lost.show(message)
     }
-    if (!interrupted.hidden) return
-    // 回到前景時系統通常會自己恢復相機，等一下再判斷要不要重開
-    setTimeout(() => {
-      if (document.visibilityState !== 'visible' || !interrupted.hidden) return
-      if (camera.isLive()) tracker.start()
-      else void restartCamera()
-    }, 600)
   })
 
   return {

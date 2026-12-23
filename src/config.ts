@@ -47,3 +47,47 @@ export const HIT = {
 } as const
 
 export type HitConfig = typeof HIT
+
+export const NET = {
+  /** 公共中繼站是所有 App 共用的，名稱要夠獨特才不會連到別人的房間 */
+  appId: 'ar-duel-7f3c1e9b',
+  /** 改這個數字就能放寬人數上限 */
+  maxPlayers: 2,
+  roomCodeLength: 16,
+
+  heartbeatIntervalMs: 1000,
+  /** 這麼久沒收到心跳就當作對方離線。trystero 自己要 5 秒以上才會通知 */
+  offlineAfterMs: 3000,
+  /** 加入者找不到房主多久後，顯示排除問題的提示 */
+  searchTimeoutMs: 20_000,
+
+  /** trystero 會默默丟掉時間快 10 秒以上的資料，在那之前先提醒使用者 */
+  maxClockSkewMs: 8000,
+  /** 連續幾次心跳都超過才算，避免把剛從背景回來的舊訊息當成時間錯誤 */
+  clockSkewStreak: 3
+} as const
+
+export const PROFILE = {
+  maxNameLength: 12
+} as const
+
+export const WEAPONS = {
+  pistol: {
+    name: '手槍',
+    magazine: 17,
+    damage: {head: 125, torso: 50, limb: 30},
+    fireIntervalMs: 200,
+    reloadMs: 1600,
+    automatic: false
+  },
+  rifle: {
+    name: '步槍',
+    magazine: 30,
+    damage: {head: 90, torso: 35, limb: 20},
+    fireIntervalMs: 110,
+    reloadMs: 2400,
+    automatic: true
+  }
+} as const
+
+export type WeaponId = keyof typeof WEAPONS

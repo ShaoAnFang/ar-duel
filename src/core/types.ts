@@ -1,3 +1,6 @@
+import type {WeaponId} from '../config'
+
+
 export type BodyPart = 'head' | 'torso' | 'limb'
 
 export type Point = {x: number; y: number}
@@ -12,3 +15,5 @@ export type PoseFrame = {
   /** 這份骨架算完的時間，用來判斷是否過期 */
   updatedAtMs: number
 }
+
+export type PlayerProfile = {name: string; weaponId: WeaponId; ready: boolean}
