@@ -4,11 +4,13 @@ import type {PlayerProfile} from './core/types'
 import type {Transport} from './net/transport'
 import {createGameAudio} from './ui/audio'
 import {el} from './ui/dom'
+import {createFullscreen} from './ui/fullscreen'
 import {requestMotion} from './ui/motion'
 import {createHomeScreen} from './ui/screens/homeScreen'
 import {createPermissionScreen, type PermissionScreen} from './ui/screens/permissionScreen'
 import {createRangeScreen} from './ui/screens/rangeScreen'
 import {startRoomFlow} from './ui/roomFlow'
+import {installIPhoneViewport} from './ui/iphoneViewport'
 import {installTouchGuards} from './ui/touchGuards'
 import {createWakeLock} from './ui/wakeLock'
 import {CameraError, createCamera} from './vision/camera'
@@ -39,12 +41,14 @@ const camera = createCamera(video)
 const wakeLock = createWakeLock()
 const model = createModelLoader(video, preferredDelegate)
 const audio = createGameAudio()
+const fullscreen = createFullscreen()
 
 const show = (screen: HTMLElement) => stage.replaceChildren(screen)
 
 function showHome(): void {
   camera.stop()
   wakeLock.release()
+  fullscreen.exit()
   history.replaceState(null, '', location.pathname + location.search)
   show(
     createHomeScreen({
@@ -74,9 +78,10 @@ function showPermission(destination: Destination): void {
 }
 
 async function enter(destination: Destination, name: string, screen: PermissionScreen): Promise<void> {
-  // 音效和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
+  // 音效、全螢幕和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
   audio.unlock()
   const motionAnswered = destination.kind === 'range' ? null : requestMotion()
+  fullscreen.enter()
   try {
     // 兩個權限視窗依序出現，不要同時跳
     await motionAnswered
@@ -140,6 +145,7 @@ async function enterLobby(
 }
 
 installTouchGuards()
+installIPhoneViewport()
 // 頁面開著時又點了另一個邀請連結，只會改變 # 後面，不會重新載入
 addEventListener('hashchange', () => location.reload())
 

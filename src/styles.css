@@ -35,6 +35,51 @@ body {
   touch-action: none;
 }
 
+/* 只用在 iPhone，讓頁面可以捲動，見 iphoneViewport.ts */
+.tall-page,
+.tall-page body {
+  height: auto;
+  overflow: visible;
+}
+
+.tall-page body {
+  min-height: 200vh;
+}
+
+.bar-visible,
+.bar-visible body {
+  touch-action: pan-y;
+}
+
+/* 只有手機需要提醒 */
+.install-tip {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .install-tip {
+    display: block;
+  }
+}
+
+.bar-hint {
+  display: none;
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: 50%;
+  translate: -50%;
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.7);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bar-visible .bar-hint {
+  display: block;
+}
+
 button {
   font: inherit;
   color: inherit;

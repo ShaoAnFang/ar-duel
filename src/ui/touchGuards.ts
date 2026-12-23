@@ -1,3 +1,5 @@
+import {canSwipeAwayAddressBar} from './iphoneViewport'
+
 /** 關閉會干擾遊戲操作的瀏覽器手勢：雙指縮放、頁面捲動、長按選單 */
 export function installTouchGuards(): void {
   const block = (event: Event) => event.preventDefault()
@@ -10,7 +12,8 @@ export function installTouchGuards(): void {
     event => {
       // 大廳等內容較長的畫面仍然要能單指捲動
       const scrollable = event.target instanceof Element && event.target.closest('.scrollable')
-      if (!scrollable || event.touches.length > 1) event.preventDefault()
+      const allowed = scrollable || canSwipeAwayAddressBar(event.target)
+      if (!allowed || event.touches.length > 1) event.preventDefault()
     },
     {passive: false}
   )

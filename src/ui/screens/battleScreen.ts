@@ -18,6 +18,7 @@ import {createDebugOverlay} from '../debugOverlay'
 import {el} from '../dom'
 import {createHurtEffect, prefersReducedMotion} from '../effects'
 import {createHud} from '../hud'
+import {addressBarHint} from '../iphoneViewport'
 import {watchMotion} from '../motion'
 import {createWeaponView} from '../weaponView'
 
@@ -73,7 +74,7 @@ export function createBattleScreen(options: BattleScreenOptions): {
     view.append(overlay.canvas)
     root.append(overlay.panel)
   }
-  root.append(lost.root, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
+  root.append(addressBarHint(), lost.root, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
 
   // ---- 開火 ----
 

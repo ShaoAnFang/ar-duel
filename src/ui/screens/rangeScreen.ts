@@ -7,6 +7,7 @@ import {createCameraLostCover} from '../cameraLost'
 import {createCrosshair} from '../crosshair'
 import {createDebugOverlay} from '../debugOverlay'
 import {el} from '../dom'
+import {addressBarHint} from '../iphoneViewport'
 
 const PART_LABEL: Record<BodyPart, string> = {head: '頭部', torso: '軀幹', limb: '四肢'}
 const MISS_LABEL: Record<Exclude<HitReason, 'hit'>, string> = {
@@ -45,7 +46,7 @@ export function createRangeScreen(options: RangeScreenOptions): {root: HTMLEleme
     view.append(overlay.canvas)
     root.append(overlay.panel)
   }
-  root.append(lost.root, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
+  root.append(addressBarHint(), lost.root, el('div', 'cover rotate-hint', el('p', '', '請把手機轉橫')))
 
   const shoot = () => {
     const shot = hitTest({
