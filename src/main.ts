@@ -2,7 +2,9 @@ import './styles.css'
 import {parseInvite, buildInviteUrl} from './core/invite'
 import type {PlayerProfile} from './core/types'
 import type {Transport} from './net/transport'
+import {createGameAudio} from './ui/audio'
 import {el} from './ui/dom'
+import {requestMotion} from './ui/motion'
 import {createHomeScreen} from './ui/screens/homeScreen'
 import {createPermissionScreen, type PermissionScreen} from './ui/screens/permissionScreen'
 import {createRangeScreen} from './ui/screens/rangeScreen'
@@ -36,6 +38,7 @@ app.append(view, stage)
 const camera = createCamera(video)
 const wakeLock = createWakeLock()
 const model = createModelLoader(video, preferredDelegate)
+const audio = createGameAudio()
 
 const show = (screen: HTMLElement) => stage.replaceChildren(screen)
 
@@ -45,7 +48,10 @@ function showHome(): void {
   history.replaceState(null, '', location.pathname + location.search)
   show(
     createHomeScreen({
-      onCreateRoom: name => showPermission({kind: 'create', name}),
+      onCreateRoom: name => {
+        audio.unlock()
+        showPermission({kind: 'create', name})
+      },
       onOpenRange: debug ? () => showPermission({kind: 'range'}) : null
     })
   )
@@ -68,7 +74,12 @@ function showPermission(destination: Destination): void {
 }
 
 async function enter(destination: Destination, name: string, screen: PermissionScreen): Promise<void> {
+  // 音效和動作感測器都只能在點擊的當下啟用，所以要放在任何 await 之前
+  audio.unlock()
+  const motionAnswered = destination.kind === 'range' ? null : requestMotion()
   try {
+    // 兩個權限視窗依序出現，不要同時跳
+    await motionAnswered
     // 一定要先開相機再連線：Safari 取得相機權限後才會提供區網位址
     screen.showProgress('正在開啟相機…')
     await camera.start()
@@ -125,7 +136,7 @@ async function enterLobby(
 
   // 房主重新整理時，靠網址上的房間 ID 回到同一間
   history.replaceState(null, '', buildInviteUrl(location.href, transport.roomId))
-  startRoomFlow({transport, profile, video, view, camera, model, debug, show, onExit: showHome})
+  startRoomFlow({transport, profile, video, view, camera, model, audio, debug, show, onExit: showHome})
 }
 
 installTouchGuards()

@@ -1,5 +1,6 @@
 import {button, el} from '../dom'
 import {inAppBrowserNotice} from '../inAppBrowserNotice'
+import {needsMotionPermission} from '../motion'
 import {createNameField} from '../nameField'
 
 export type PermissionScreen = {
@@ -36,6 +37,9 @@ export function createPermissionScreen(options: PermissionScreenOptions): Permis
     ...inAppBrowserNotice(),
     ...(name ? [name.root] : []),
     el('p', '', '需要使用後鏡頭。影像只在這支手機上處理，不會上傳、錄影或傳給對手。'),
+    ...(needsMotionPermission()
+      ? [el('p', '', '也會詢問動作感測，用來讓槍隨手機晃動；不允許也可以玩。')]
+      : []),
     el(
       'ul',
       'safety',

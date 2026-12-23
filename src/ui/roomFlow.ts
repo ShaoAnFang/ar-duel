@@ -2,11 +2,13 @@ import {buildInviteUrl} from '../core/invite'
 import type {PlayerProfile} from '../core/types'
 import {createClientSession} from '../game/clientSession'
 import {createHostSession} from '../game/hostSession'
+import {matchCues} from '../game/matchCues'
 import {remoteLink} from '../game/matchLink'
 import {createRoomSession} from '../game/roomSession'
 import type {Transport} from '../net/transport'
 import type {Camera} from '../vision/camera'
 import type {ModelLoader} from '../vision/modelLoader'
+import type {GameAudio} from './audio'
 import {createBattleScreen} from './screens/battleScreen'
 import {createLobbyScreen} from './screens/lobbyScreen'
 import {createResultScreen} from './screens/resultScreen'
@@ -18,6 +20,7 @@ export type RoomFlowOptions = {
   view: HTMLElement
   camera: Camera
   model: ModelLoader
+  audio: GameAudio
   debug: boolean
   show: (screen: HTMLElement) => void
   onExit: () => void
@@ -27,7 +30,7 @@ type ScreenName = 'lobby' | 'battle' | 'result'
 
 /** 進房之後的畫面切換：大廳 → 對戰 → 結算，全部由房主的比賽狀態決定 */
 export function startRoomFlow(options: RoomFlowOptions): void {
-  const {transport, profile, video, view, camera, model, debug, show, onExit} = options
+  const {transport, profile, video, view, camera, model, audio, debug, show, onExit} = options
 
   const room = createRoomSession({transport, profile})
   const host =
@@ -42,6 +45,8 @@ export function startRoomFlow(options: RoomFlowOptions): void {
   const leave = () => {
     document.removeEventListener('visibilitychange', handleVisibility)
     current?.dispose()
+    clearInterval(cueTimer)
+    stopCues()
     stopClient()
     stopModel()
     client.dispose()
@@ -68,6 +73,7 @@ export function startRoomFlow(options: RoomFlowOptions): void {
         tracker: loaded.tracker,
         room,
         client,
+        audio,
         host,
         inspect,
         onLeave: leave
@@ -113,4 +119,15 @@ export function startRoomFlow(options: RoomFlowOptions): void {
   model.load()
   const stopModel = model.onChange(update)
   const stopClient = client.onChange(update)
+
+  // 提示音放在這裡而不是對戰畫面：比賽結束的那一刻，對戰畫面已經被換掉了
+  let lastView = client.view()
+  const playCues = () => {
+    const current = client.view()
+    matchCues(lastView, current, transport.selfId).forEach(audio.play)
+    lastView = current
+  }
+  const stopCues = client.onChange(playCues)
+  // 倒數的秒數改變時不會有通知
+  const cueTimer = setInterval(playCues, 100)
 }

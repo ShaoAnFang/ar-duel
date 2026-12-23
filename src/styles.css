@@ -53,6 +53,8 @@ button {
 
 .view {
   background: #000;
+  /* 瞄準放大 */
+  transition: scale 120ms ease-out;
 }
 
 .scrollable {
@@ -371,6 +373,14 @@ button:focus-visible,
   font-weight: 800;
 }
 
+.hud-name {
+  max-width: 6em;
+  margin-left: -6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hud-hp {
   position: absolute;
   top: 50%;
@@ -453,23 +463,101 @@ button:focus-visible,
   pointer-events: auto;
 }
 
+/* ---- 槍 ---- */
+
+/* 左上角對齊準心，邊長是螢幕高度的一半 */
+.weapon-view {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 50%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.weapon-pose,
+.weapon-kick,
+.weapon-kick svg {
+  width: 100%;
+  height: 100%;
+}
+
+.weapon-kick {
+  transform-origin: 100% 100%;
+}
+
+.weapon-kick svg {
+  display: block;
+  overflow: visible;
+}
+
+.weapon-pose {
+  transition: translate 220ms ease-in-out, rotate 220ms ease-in-out;
+}
+
+.weapon-pose.aiming {
+  translate: 6% 12%;
+}
+
+.weapon-pose.reloading {
+  translate: 6% 42%;
+  rotate: -16deg;
+}
+
+.weapon-pose.lowered {
+  translate: 10% 130%;
+}
+
+.muzzle-flash {
+  opacity: 0;
+}
+
+/* ---- 受傷 ---- */
+
+/* 比畫面大一圈，晃動時邊緣才不會露出來 */
+.hurt-border {
+  position: absolute;
+  inset: -12px;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px 26px rgb(214 28 40 / 0.85);
+  transition: opacity 320ms ease-out;
+}
+
+.hurt-border.visible {
+  opacity: 1;
+  transition-duration: 70ms;
+}
+
+.aim-button,
 .reload-button {
   position: absolute;
-  right: calc(var(--safe-right) + 112px);
   bottom: var(--safe-bottom);
-  width: 68px;
-  height: 68px;
   border-radius: 50%;
   border: 2px solid rgb(255 255 255 / 0.7);
   background: rgb(38 48 58 / 0.8);
   font-weight: 700;
 }
 
+.reload-button {
+  right: calc(var(--safe-right) + 112px);
+  width: 68px;
+  height: 68px;
+}
+
+.aim-button {
+  left: var(--safe-left);
+  width: 84px;
+  height: 84px;
+}
+
+.aim-button:active,
 .reload-button:active {
   background: #0b0f14;
 }
 
 .inactive .fire-button,
+.inactive .aim-button,
 .inactive .reload-button {
   opacity: 0.4;
 }
@@ -480,10 +568,10 @@ button:focus-visible,
   visibility: hidden;
 }
 
-/* 左上角是比分，debug 面板改放左下角 */
+/* 左側是比分、血量和瞄準鍵，debug 面板改放右上角，避開彈藥數 */
 .battle-screen .debug-panel {
-  top: auto;
-  bottom: var(--safe-bottom);
+  left: auto;
+  right: calc(var(--safe-right) + 100px);
   padding: 6px 8px;
 }
 
@@ -552,6 +640,31 @@ button:focus-visible,
 
 .crosshair[data-part='limb'] {
   --tick: var(--limb);
+}
+
+/* 斜的四條線，只在確認命中時出現 */
+.hit-marker {
+  --tick: #fff;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  rotate: 45deg;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--tick) 0 0) center top / 3px 13px,
+    linear-gradient(var(--tick) 0 0) center bottom / 3px 13px,
+    linear-gradient(var(--tick) 0 0) left center / 13px 3px,
+    linear-gradient(var(--tick) 0 0) right center / 13px 3px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+.hit-marker[data-part='head'] {
+  --tick: var(--head);
 }
 
 .shot-result {

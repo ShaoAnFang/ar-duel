@@ -13,7 +13,8 @@ export type Hud = {
 export function createHud({selfId, opponentName, onLeave}: HudOptions): Hud {
   const time = el('span', 'hud-time')
   const round = el('span')
-  const score = el('span', 'hud-score')
+  const score = el('span')
+  const name = el('span', 'hud-name')
 
   const hpValue = el('strong')
   const hpFill = el('div', 'hp-fill')
@@ -29,7 +30,7 @@ export function createHud({selfId, opponentName, onLeave}: HudOptions): Hud {
   const banner = el('div', 'banner', bannerTitle, bannerCount, leave)
   banner.setAttribute('role', 'status')
 
-  const root = el('div', 'hud', el('div', 'hud-top', round, time, score), hp, ammo, banner)
+  const root = el('div', 'hud', el('div', 'hud-top', round, time, score, name), hp, ammo, banner)
   let lastHp: number = MATCH.maxHp
 
   // 這個函式每秒會執行很多次，內容沒變就不要碰 DOM
@@ -47,7 +48,8 @@ export function createHud({selfId, opponentName, onLeave}: HudOptions): Hud {
 
       setText(round, `第 ${match.round} 回合`)
       setText(time, match.phase === 'playing' ? formatTime(seconds) : '–:––')
-      setText(score, `你 ${me.roundWins}：${opponent?.roundWins ?? 0} ${opponentName()}`)
+      setText(score, `你 ${me.roundWins}：${opponent?.roundWins ?? 0}`)
+      setText(name, opponentName())
 
       setText(hpValue, String(me.hp))
       hpFill.style.scale = `${me.hp / MATCH.maxHp} 1`

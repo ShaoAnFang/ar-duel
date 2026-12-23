@@ -118,3 +118,36 @@ export const MATCH = {
   /** 按下換彈後這麼久房主都沒有回應，就讓玩家可以再按一次 */
   reloadConfirmMs: 1000
 } as const
+
+/** 只影響畫面和聲音，不影響判定 */
+export const FEEL = {
+  /** 按住瞄準時的放大倍率 */
+  aimZoom: 1.5,
+
+  /**
+   * 受傷紅框至少亮這麼久才開始淡出。連續受傷時會一直亮著而不是閃爍，
+   * 所以最多每 350 ms 才會明暗一次，低於每秒 3 次的安全上限。
+   */
+  hurtHoldMs: 350,
+  shakePx: 7,
+  shakeMs: 220,
+
+  sway: {
+    /** 手機每秒轉一度，槍偏移多少（螢幕高度的百分比） */
+    percentPerDegreePerSecond: 0.05,
+    maxPercent: 5,
+    /** 跟上手機轉動的速度，越大越遲鈍 */
+    followMs: 110,
+    /** 瞄準時晃動縮小 */
+    aimRatio: 0.35
+  }
+} as const
+
+export type SwayConfig = typeof FEEL.sway
+
+export const AUDIO = {
+  /** 0 到 1 */
+  volume: 0.8,
+  /** 倒數剩幾秒開始嗶聲 */
+  countdownFromSeconds: 3
+} as const
