@@ -190,13 +190,13 @@ export function createBattleScreen(options: BattleScreenOptions): {
   const clock = setInterval(() => render(client.view()), 200)
 
   const stopResults = client.onShotResult(({shooterId, targetId, damage, part, killed}) => {
-    if (damage <= 0) return
+    if (damage <= 0 || !part) return
     if (shooterId === selfId) {
       crosshair.showHit(part, killed ? `-${damage} 擊倒！` : `-${damage}`, killed)
       audio.play(killed ? 'kill' : part === 'head' ? 'headshot' : 'hit')
     }
     if (targetId === selfId) {
-      hurtEffect.hurt()
+      hurtEffect.hurt(part, killed)
       audio.play('hurt')
     }
   })

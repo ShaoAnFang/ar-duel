@@ -1,4 +1,5 @@
 /** 所有可調數值集中在這裡。 */
+import type {BodyPart} from './core/types'
 
 export const CAMERA = {
   idealWidth: 1280,
@@ -142,6 +143,11 @@ export const FEEL = {
   hurtHoldMs: 350,
   shakePx: 7,
   shakeMs: 220,
+  /**
+   * 被打中時手機震動多久，越痛越久。太短的話馬達還沒轉起來，感覺不到；
+   * 身體和四肢要比步槍的射擊間隔短，連續中彈時才分得出每一槍。
+   */
+  vibrateMs: {limb: 50, torso: 75, head: 150, killed: 400} satisfies Record<BodyPart | 'killed', number>,
 
   sway: {
     /** 手機每秒轉一度，槍偏移多少（螢幕高度的百分比） */
