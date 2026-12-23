@@ -1,7 +1,7 @@
 import {FilesetResolver, PoseLandmarker, type WasmFileset} from '@mediapipe/tasks-vision'
 import {HIT, POSE} from '../config'
 import type {PoseFrame} from '../core/types'
-import {loadBinary} from './loadBinary'
+import {clearBinaryCache, loadBinary} from './loadBinary'
 
 export type Delegate = 'GPU' | 'CPU'
 
@@ -163,6 +163,9 @@ async function loadLandmarker(
       }
     }
     return {landmarker: await create('CPU'), delegate: 'CPU'}
+  } catch (err) {
+    await clearBinaryCache()
+    throw err
   } finally {
     URL.revokeObjectURL(wasmUrl)
   }

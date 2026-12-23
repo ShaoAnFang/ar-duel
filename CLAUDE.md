@@ -13,6 +13,8 @@
 | `npm run build` | 型別檢查並輸出到 `dist/` |
 | `npm run setup` | 只準備 wasm 與模型 |
 
+推送到 `main` 會自動測試、建置並部署（`.github/workflows/deploy.yml`）：https://shaoanfang.github.io/ar-duel/
+
 網址參數：`?debug=1` 顯示骨架、命中範圍與效能；`?delegate=cpu` 強制用 CPU 推論。
 
 ## 架構規則
@@ -68,6 +70,9 @@
 - **判斷是不是從主畫面圖示打開要用 `isInstalledApp()`**：加入後第一次打開時 `display-mode` 可能還是 `browser`。
 - **主畫面圖示的來源是 `public/icons/icon.svg`**，改了要重新輸出 180、192、512 三個 PNG。
 - **iOS 模擬器用 GPU 推論會卡住十幾秒**，在模擬器測試要加 `?delegate=cpu`。
+- **建置用相對路徑（`base: './'`）**，網站在 `/ar-duel/` 子路徑下。程式裡要用 `import.meta.env.BASE_URL` 組網址，不能寫死 `/` 開頭。
+- **wasm 和模型由 `vision/loadBinary.ts` 存進 Cache API**，不用 Service Worker，避免更新後卡在舊版。快取版本是檔案內容的雜湊，由 `vite.config.ts` 算出。
+- **GitHub Pages 上同帳號的網站共用同一個來源**，`localStorage` 和快取的名稱都要有 `ar-duel` 前綴。
 - **電腦上測兩個玩家**要用一般視窗加無痕視窗，同一個瀏覽器的兩個分頁會被當成同一人。
 
 ## 已知限制
@@ -86,5 +91,5 @@
 1. 單機命中測試（完成）
 2. 連線大廳（完成）
 3. 完整對戰（完成）。同時擊殺：150 ms 內互相打死算平手
-4. 手感（已實作）
-5. 部署到 GitHub Pages，加 PWA 快取。建立公開 repo 前要先問使用者
+4. 手感（完成）
+5. 部署到 GitHub Pages，大型檔案只下載一次（已實作）
